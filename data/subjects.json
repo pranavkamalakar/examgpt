@@ -1,0 +1,52 @@
+[
+  {
+    "id": "subject_fem101",
+    "code": "FEC101",
+    "name": "Engineering Mathematics-I",
+    "shortName": "Maths-I",
+    "university": "SPPU",
+    "branch": "Common",
+    "year": "FE",
+    "semester": 1
+  },
+  {
+    "id": "subject_fec102",
+    "code": "FEC102",
+    "name": "Engineering Chemistry",
+    "shortName": "Chemistry",
+    "university": "SPPU",
+    "branch": "Common",
+    "year": "FE",
+    "semester": 1
+  },
+  {
+    "id": "subject_fec103",
+    "code": "FEC103",
+    "name": "Engineering Physics",
+    "shortName": "Physics",
+    "university": "SPPU",
+    "branch": "Common",
+    "year": "FE",
+    "semester": 1
+  },
+  {
+    "id": "subject_fec104",
+    "code": "FEC104",
+    "name": "Engineering Mechanics",
+    "shortName": "EM",
+    "university": "SPPU",
+    "branch": "Common",
+    "year": "FE",
+    "semester": 1
+  },
+  {
+    "id": "subject_fec105",
+    "code": "FEC105",
+    "name": "Basic Electrical Engineering",
+    "shortName": "BEE",
+    "university": "SPPU",
+    "branch": "Common",
+    "year": "FE",
+    "semester": 1
+  }
+]

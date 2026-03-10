@@ -1,0 +1,68 @@
+[
+  {
+    "id": "sppu",
+    "name": "Savitribai Phule Pune University (SPPU)",
+    "shortName": "SPPU",
+    "location": "Pune, Maharashtra",
+    "branches": [
+      "Computer Engineering",
+      "Information Technology",
+      "Electronics and Telecommunication",
+      "Mechanical Engineering",
+      "Civil Engineering",
+      "Electrical Engineering"
+    ]
+  },
+  {
+    "id": "mumbai",
+    "name": "University of Mumbai",
+    "shortName": "Mumbai University",
+    "location": "Mumbai, Maharashtra",
+    "branches": [
+      "Computer Engineering",
+      "Information Technology",
+      "Electronics Engineering",
+      "Mechanical Engineering",
+      "Civil Engineering"
+    ]
+  },
+  {
+    "id": "vtu",
+    "name": "Visvesvaraya Technological University",
+    "shortName": "VTU",
+    "location": "Belagavi, Karnataka",
+    "branches": [
+      "Computer Science and Engineering",
+      "Information Science and Engineering",
+      "Electronics and Communication",
+      "Mechanical Engineering",
+      "Civil Engineering"
+    ]
+  },
+  {
+    "id": "gtu",
+    "name": "Gujarat Technological University",
+    "shortName": "GTU",
+    "location": "Ahmedabad, Gujarat",
+    "branches": [
+      "Computer Engineering",
+      "Information Technology",
+      "Electronics and Communication",
+      "Mechanical Engineering",
+      "Civil Engineering"
+    ]
+  },
+  {
+    "id": "anna",
+    "name": "Anna University",
+    "shortName": "Anna University",
+    "location": "Chennai, Tamil Nadu",
+    "branches": [
+      "Computer Science and Engineering",
+      "Information Technology",
+      "Electronics and Communication Engineering",
+      "Mechanical Engineering",
+      "Civil Engineering"
+    ]
+  }
+]
