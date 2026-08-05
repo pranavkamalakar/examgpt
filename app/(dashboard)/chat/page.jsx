@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Sparkles, Copy, Check, RefreshCw, MessageSquare, BookOpen } from 'lucide-react';
+import { Send, Bot, User, Copy, Check, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -10,11 +10,11 @@ import { toast } from 'sonner';
 import katex from 'katex';
 
 const PROMPT_CHIPS = [
-  '⚡ Explain Fourier Series with an engineering example',
-  '📐 How to solve 2nd Order Differential Equations?',
-  '💻 Explain Time & Space Complexity of Merge Sort',
-  '🔬 State & Explain the Laws of Thermodynamics',
-  '📡 Explain Convolution in Signals & Systems'
+  'Explain Fourier Series with an engineering example',
+  'How to solve 2nd Order Differential Equations?',
+  'Explain Time & Space Complexity of Merge Sort',
+  'State and explain the Laws of Thermodynamics',
+  'Explain Convolution in Signals & Systems'
 ];
 
 export default function ChatPage() {
@@ -22,7 +22,7 @@ export default function ChatPage() {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: 'Hello! I am ExamGPT AI. Ask me anything about your B.Tech engineering coursework, exam preparation, formulas, or step-by-step problem solutions.',
+      content: 'Hello! I am your ExamGPT Assistant. Ask me anything about your engineering coursework, exam preparation, formulas, or step-by-step problem solutions.',
       timestamp: new Date().toISOString()
     },
   ]);
@@ -68,7 +68,7 @@ export default function ChatPage() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to fetch AI response');
+        throw new Error(data.error || 'Failed to fetch response');
       }
 
       if (data.data?.conversationId) {
@@ -84,7 +84,7 @@ export default function ChatPage() {
       setMessages((prev) => [...prev, aiMessage]);
     } catch (error) {
       console.error('Chat error:', error);
-      toast.error(error.message || 'AI Chat error. Please try again.');
+      toast.error(error.message || 'Chat error. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -93,13 +93,11 @@ export default function ChatPage() {
   const copyMessageContent = (text, index) => {
     navigator.clipboard.writeText(text);
     setCopiedIndex(index);
-    toast.success('Message content copied to clipboard');
+    toast.success('Copied to clipboard');
     setTimeout(() => setCopiedIndex(null), 2000);
   };
 
-  // Helper to render KaTeX math expressions embedded in text
   const renderFormattedText = (text) => {
-    // Simple inline LaTeX math renderer matching $...$ or $$...$$
     const parts = text.split(/(\$\$[\s\S]*?\$\$|\$[^\$]+?\$)/g);
     return parts.map((part, idx) => {
       if (part.startsWith('$$') && part.endsWith('$$')) {
@@ -126,18 +124,13 @@ export default function ChatPage() {
   return (
     <div className="h-[calc(100vh-6.5rem)] flex flex-col space-y-4 animate-fade-in">
       {/* Top Header */}
-      <div className="flex items-center justify-between border-b border-slate-800/80 pb-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-950/60 border border-purple-500/30 text-purple-300 text-xs font-semibold uppercase tracking-wider mb-1">
-            <Sparkles className="w-3.5 h-3.5" /> Powered by Groq Llama 3.3
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight gradient-text">ExamGPT AI Chat Assistant</h1>
-          <p className="text-xs text-slate-400">Ask conceptual engineering questions, formula derivations, or step-by-step problem solutions.</p>
-        </div>
+      <div className="border-b border-slate-800 pb-4">
+        <h1 className="text-xl font-bold tracking-tight text-white">AI Chat Assistant</h1>
+        <p className="text-xs text-slate-400 mt-0.5">Ask questions about engineering concepts, formulas, or step-by-step problem solutions.</p>
       </div>
 
       {/* Main Chat Container */}
-      <Card className="flex-1 glass-card border-slate-800 rounded-2xl flex flex-col overflow-hidden">
+      <Card className="flex-1 bg-slate-900/60 border-slate-800 rounded-xl flex flex-col overflow-hidden">
         {/* Messages List */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {messages.map((message, index) => (
@@ -149,26 +142,26 @@ export default function ChatPage() {
             >
               {/* Avatar */}
               <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg ${
+                className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-white text-xs font-semibold ${
                   message.role === 'user'
-                    ? 'bg-gradient-to-br from-cyan-500 to-blue-600 shadow-cyan-500/20'
-                    : 'bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 shadow-purple-500/20'
+                    ? 'bg-indigo-600'
+                    : 'bg-slate-800 border border-slate-700'
                 }`}
               >
                 {message.role === 'user' ? (
-                  <User className="w-5 h-5 text-white" />
+                  <User className="w-4 h-4" />
                 ) : (
-                  <Bot className="w-5 h-5 text-white" />
+                  <Bot className="w-4 h-4 text-indigo-400" />
                 )}
               </div>
 
               {/* Message Bubble */}
-              <div className={`group relative max-w-[80%] space-y-1`}>
+              <div className="group relative max-w-[80%] space-y-1">
                 <div
-                  className={`p-4 rounded-2xl text-sm leading-relaxed ${
+                  className={`p-4 rounded-xl text-sm leading-relaxed ${
                     message.role === 'user'
-                      ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white rounded-tr-none shadow-md shadow-cyan-950/50'
-                      : 'bg-slate-900/90 border border-slate-800 text-slate-200 rounded-tl-none shadow-md shadow-slate-950/50'
+                      ? 'bg-indigo-600 text-white rounded-tr-none'
+                      : 'bg-slate-950 border border-slate-800 text-slate-200 rounded-tl-none'
                   }`}
                 >
                   <div className="whitespace-pre-wrap">{renderFormattedText(message.content)}</div>
@@ -191,12 +184,12 @@ export default function ChatPage() {
           {/* Loading state */}
           {isLoading && (
             <div className="flex gap-4">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
-                <Bot className="w-5 h-5 text-white animate-pulse" />
+              <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center">
+                <Bot className="w-4 h-4 text-indigo-400 animate-pulse" />
               </div>
-              <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 rounded-tl-none flex items-center gap-2 text-slate-400 text-sm">
-                <RefreshCw className="w-4 h-4 animate-spin text-cyan-400" />
-                <span>ExamGPT AI is generating solution...</span>
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 rounded-tl-none flex items-center gap-2 text-slate-400 text-xs">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-400" />
+                <span>Thinking...</span>
               </div>
             </div>
           )}
@@ -205,12 +198,12 @@ export default function ChatPage() {
         </div>
 
         {/* Prompt Chips Bar */}
-        <div className="px-4 py-2 border-t border-slate-800/60 bg-slate-950/50 flex gap-2 overflow-x-auto no-scrollbar">
+        <div className="px-4 py-2 border-t border-slate-800/80 bg-slate-950/60 flex gap-2 overflow-x-auto no-scrollbar">
           {PROMPT_CHIPS.map((chip, i) => (
             <button
               key={i}
               onClick={() => handleSend(chip)}
-              className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-slate-300 hover:text-cyan-300 text-xs flex-shrink-0 transition-all duration-200"
+              className="px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/50 text-slate-300 text-xs flex-shrink-0 transition"
             >
               {chip}
             </button>
@@ -218,7 +211,7 @@ export default function ChatPage() {
         </div>
 
         {/* Input Footer */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950/90">
+        <div className="p-4 border-t border-slate-800 bg-slate-950">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -230,13 +223,13 @@ export default function ChatPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask an engineering concept, math formula, or question..."
-              className="flex-1 bg-slate-900 border-slate-800 text-slate-100 text-sm focus:border-cyan-500 rounded-xl"
+              className="flex-1 bg-slate-900 border-slate-800 text-slate-100 text-sm focus:border-indigo-500 rounded-lg"
               disabled={isLoading}
             />
             <Button
               type="submit"
               disabled={isLoading || !input.trim()}
-              className="bg-gradient-to-r from-purple-600 to-cyan-600 text-white hover:from-purple-500 hover:to-cyan-500 rounded-xl px-5"
+              className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg px-4"
             >
               <Send className="w-4 h-4" />
             </Button>
