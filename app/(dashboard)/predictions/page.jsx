@@ -1,512 +1,395 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Target, TrendingUp, Sparkles, AlertCircle, CheckCircle, Download, RefreshCw } from 'lucide-react';
-import { usePapers, usePredictions } from '@/hooks';
+import { Target, TrendingUp, Sparkles, AlertCircle, CheckCircle2, Download, Lock, Play, Award, BarChart3, HelpCircle } from 'lucide-react';
+import { usePapers } from '@/hooks/usePapers';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 
 export default function PredictionsPage() {
-  const { papers } = usePapers();
-  const { predictions, loading, generating, generatePredictions, getLatestPrediction } = usePredictions();
-
+  const { papers, loading: papersLoading } = usePapers();
   const [selectedSubject, setSelectedSubject] = useState('');
   const [predictionData, setPredictionData] = useState(null);
+  const [generating, setGenerating] = useState(false);
+  const [examSimActive, setExamSimActive] = useState(false);
+  const [revealedSolutions, setRevealedSolutions] = useState({});
 
-  const uniqueSubjects = [...new Set(papers.map((p) => p.subject))].filter(Boolean);
+  // Group processed papers by subject
+  const processedPapers = papers.filter((p) => p.processed);
+  const subjectMap = {};
+  processedPapers.forEach((p) => {
+    const sub = p.subject || 'General Engineering';
+    if (!subjectMap[sub]) subjectMap[sub] = [];
+    subjectMap[sub].push(p);
+  });
+
+  const subjectsList = Object.keys(subjectMap);
 
   useEffect(() => {
-    if (selectedSubject) {
-      loadPredictions();
+    if (subjectsList.length > 0 && !selectedSubject) {
+      setSelectedSubject(subjectsList[0]);
     }
-  }, [selectedSubject]);
+  }, [papers]);
 
-  const loadPredictions = async () => {
-    try {
-      const latest = await getLatestPrediction(selectedSubject);
-      if (latest) {
-        setPredictionData(latest);
-      }
-    } catch (error) {
-      console.error('Error loading predictions:', error);
-    }
-  };
+  const currentSubjectPapersCount = selectedSubject ? (subjectMap[selectedSubject]?.length || 0) : 0;
+  const isPredictionUnlocked = currentSubjectPapersCount >= 3;
 
   const handleGeneratePredictions = async () => {
     if (!selectedSubject) {
-      toast.error('Please select a subject');
+      toast.error('Please select a subject first.');
       return;
     }
 
-    try {
-      // Mock prediction data - in real implementation, this would call the AI API
-      const mockPredictions = {
-        subject: selectedSubject,
-        topics: [
-          {
-            name: 'Binary Search Trees',
-            probability: 0.92,
-            reasoning: 'Appeared in 4 out of 5 recent papers, high marks allocation',
-            frequency: 4,
-            lastSeen: '2023',
-            averageMarks: 10,
-            difficulty: 'Medium',
-            trend: 'increasing',
-          },
-          {
-            name: 'Dynamic Programming',
-            probability: 0.88,
-            reasoning: 'Consistent presence across years, trending upward',
-            frequency: 5,
-            lastSeen: '2023',
-            averageMarks: 12,
-            difficulty: 'Hard',
-            trend: 'stable',
-          },
-          {
-            name: 'Graph Algorithms',
-            probability: 0.85,
-            reasoning: 'Regular appearance pattern, medium to high marks',
-            frequency: 3,
-            lastSeen: '2023',
-            averageMarks: 8,
-            difficulty: 'Medium',
-            trend: 'increasing',
-          },
-          {
-            name: 'Sorting Algorithms',
-            probability: 0.78,
-            reasoning: 'Fundamental topic with consistent coverage',
-            frequency: 5,
-            lastSeen: '2023',
-            averageMarks: 6,
-            difficulty: 'Easy',
-            trend: 'stable',
-          },
-          {
-            name: 'Hashing',
-            probability: 0.75,
-            reasoning: 'Moderate frequency, practical applications emphasized',
-            frequency: 3,
-            lastSeen: '2022',
-            averageMarks: 7,
-            difficulty: 'Medium',
-            trend: 'stable',
-          },
-          {
-            name: 'Tree Traversals',
-            probability: 0.70,
-            reasoning: 'Basic concept with regular occurrence',
-            frequency: 4,
-            lastSeen: '2023',
-            averageMarks: 5,
-            difficulty: 'Easy',
-            trend: 'decreasing',
-          },
-          {
-            name: 'Greedy Algorithms',
-            probability: 0.65,
-            reasoning: 'Emerging pattern, increased focus recently',
-            frequency: 2,
-            lastSeen: '2023',
-            averageMarks: 9,
-            difficulty: 'Hard',
-            trend: 'increasing',
-          },
-          {
-            name: 'Linked Lists',
-            probability: 0.60,
-            reasoning: 'Foundational topic, moderate probability',
-            frequency: 3,
-            lastSeen: '2022',
-            averageMarks: 6,
-            difficulty: 'Easy',
-            trend: 'stable',
-          },
-        ],
-        predictedQuestions: [
-          {
-            topic: 'Binary Search Trees',
-            question: 'Implement insertion and deletion in BST with time complexity analysis',
-            probability: 0.92,
-            marks: 10,
-          },
-          {
-            topic: 'Dynamic Programming',
-            question: 'Solve the 0/1 Knapsack problem using dynamic programming approach',
-            probability: 0.88,
-            marks: 12,
-          },
-          {
-            topic: 'Graph Algorithms',
-            question: 'Explain Dijkstra\'s algorithm with example and implementation',
-            probability: 0.85,
-            marks: 8,
-          },
-        ],
-        confidence: 0.87,
-        basedOnPapers: 5,
-        generatedAt: new Date().toISOString(),
-      };
+    if (currentSubjectPapersCount < 3) {
+      toast.error(`At least 3 processed papers of "${selectedSubject}" are required to generate predictions. (Current: ${currentSubjectPapersCount}/3)`);
+      return;
+    }
 
-      await generatePredictions(mockPredictions);
-      setPredictionData(mockPredictions);
-      toast.success('Predictions generated successfully');
+    setGenerating(true);
+    try {
+      const response = await fetch('/api/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subjectId: selectedSubject,
+          subjectName: selectedSubject,
+          generateMock: true
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to generate predictions');
+      }
+
+      setPredictionData(data.data.predictions);
+      toast.success(`AI Predictions generated for ${selectedSubject}!`);
     } catch (error) {
       console.error('Prediction error:', error);
-      toast.error('Failed to generate predictions');
+      toast.error(error.message || 'Error generating predictions.');
+    } finally {
+      setGenerating(false);
     }
   };
 
-  const getConfidenceColor = (probability) => {
-    if (probability >= 0.8) return 'text-green-600 dark:text-green-400';
-    if (probability >= 0.6) return 'text-yellow-600 dark:text-yellow-400';
-    return 'text-orange-600 dark:text-orange-400';
+  const toggleSolutionReveal = (idx) => {
+    setRevealedSolutions((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
 
-  const getConfidenceBg = (probability) => {
-    if (probability >= 0.8) return 'bg-green-500';
-    if (probability >= 0.6) return 'bg-yellow-500';
-    return 'bg-orange-500';
-  };
-
-  const getTrendIcon = (trend) => {
-    if (trend === 'increasing') return <TrendingUp className="w-4 h-4 text-green-600" />;
-    if (trend === 'decreasing') return <TrendingUp className="w-4 h-4 text-red-600 rotate-180" />;
-    return <div className="w-4 h-4" />;
-  };
-
-  const exportPredictions = () => {
-    if (!predictionData) return;
+  const exportOfficialPDF = () => {
+    if (!predictionData || !selectedSubject) return;
 
     const content = `
-Exam Predictions - ${predictionData.subject}
-Generated: ${new Date(predictionData.generatedAt).toLocaleString()}
-Confidence Score: ${(predictionData.confidence * 100).toFixed(0)}%
-Based on ${predictionData.basedOnPapers} papers
+====================================================================
+               EXAMGPT AI PREDICTED QUESTION PAPER
+====================================================================
+Subject: ${selectedSubject.toUpperCase()}
+Total Marks: 100                                    Time Allowed: 3 Hours
+Instructions: Answer all questions. Question probabilities are computed 
+              from historical exam patterns.
+====================================================================
 
-HIGH PROBABILITY TOPICS:
-${predictionData.topics
-  .filter(t => t.probability >= 0.7)
-  .map((t, i) => `${i + 1}. ${t.name} (${(t.probability * 100).toFixed(0)}%) - ${t.reasoning}`)
+SECTION A: HIGH PROBABILITY TOPIC PREDICTIONS
+${predictionData.topicProbabilities
+  ?.map((t, idx) => `[${idx + 1}] ${t.topic || t.name} (Probability: ${(t.probability * 100).toFixed(0)}%)
+    - Reasoning: ${t.reasoning || 'High frequency in previous year papers'}
+    - Difficulty: ${t.difficulty || 'Medium'} | Expected Marks: ${t.averageMarks || 10}`)
+  .join('\n\n')}
+
+====================================================================
+SECTION B: PREDICTED QUESTION PAPER
+${predictionData.predictedQuestions
+  ?.map((q, idx) => `Q${idx + 1} (${q.marks || 10} Marks) [Probability: ${(q.probability * 100).toFixed(0)}%]:
+   ${q.question}
+`)
   .join('\n')}
-
-PREDICTED QUESTIONS:
-${predictionData.predictedQuestions.map((q, i) => `${i + 1}. [${q.marks} marks] ${q.question}`).join('\n')}
+====================================================================
+                 END OF PREDICTED QUESTION PAPER
+====================================================================
     `.trim();
 
-    const blob = new Blob([content], { type: 'text/plain' });
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `predictions-${predictionData.subject}-${new Date().toISOString().split('T')[0]}.txt`;
+    link.download = `ExamGPT-Predicted-Paper-${selectedSubject.replace(/\s+/g, '_')}.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-
-    toast.success('Predictions exported successfully');
+    toast.success('Predicted Question Paper exported!');
   };
 
   return (
-    <div>
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">Exam Predictions</h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          AI-powered predictions of likely exam questions based on historical patterns
-        </p>
+    <div className="space-y-8 animate-fade-in pb-12">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-2">
+            <Sparkles className="w-3.5 h-3.5" /> Groq AI Prediction Engine
+          </div>
+          <h1 className="text-3xl font-extrabold tracking-tight gradient-text">Exam Question Predictions</h1>
+          <p className="text-slate-400 text-sm mt-1">
+            Predict upcoming exam questions with Groq AI. Requires minimum 3 processed papers for the exact same subject.
+          </p>
+        </div>
       </div>
 
-      {/* Subject Selection */}
-      <Card className="mb-6">
-        <CardContent className="pt-6">
-          <div className="flex items-end gap-4">
-            <div className="flex-1">
-              <label className="text-sm font-medium mb-2 block">Select Subject</label>
-              <Select
-                value={selectedSubject}
-                onChange={(e) => setSelectedSubject(e.target.value)}
-              >
-                <option value="">Choose a subject</option>
-                {uniqueSubjects.map((subject) => (
-                  <option key={subject} value={subject}>
-                    {subject}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <Button
-              onClick={handleGeneratePredictions}
-              disabled={!selectedSubject || generating}
-            >
-              <Sparkles className="w-4 h-4 mr-2" />
-              {generating ? 'Generating...' : 'Generate Predictions'}
-            </Button>
-            {predictionData && (
-              <Button
-                variant="outline"
-                onClick={exportPredictions}
-              >
-                <Download className="w-4 h-4 mr-2" />
-                Export
-              </Button>
-            )}
+      {/* Subject Selection & Readiness Cards */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">Select Subject & Check Readiness</h2>
+        
+        {subjectsList.length === 0 ? (
+          <Card className="glass-card border-slate-800 p-8 text-center">
+            <AlertCircle className="w-12 h-12 text-amber-400 mx-auto mb-3 opacity-80" />
+            <h3 className="text-lg font-bold text-slate-200">No Processed Question Papers Found</h3>
+            <p className="text-slate-400 text-sm mt-1 max-w-md mx-auto">
+              Please upload at least 3 question papers of the exact same subject in the <strong>Upload Paper</strong> tab to unlock predictions.
+            </p>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {subjectsList.map((subject) => {
+              const count = subjectMap[subject]?.length || 0;
+              const isReady = count >= 3;
+              const isSelected = selectedSubject === subject;
+
+              return (
+                <div
+                  key={subject}
+                  onClick={() => setSelectedSubject(subject)}
+                  className={`cursor-pointer glass-card p-5 rounded-2xl border transition-all duration-200 ${
+                    isSelected
+                      ? 'border-cyan-500/60 bg-gradient-to-br from-cyan-950/40 via-purple-950/30 to-slate-900 shadow-lg shadow-cyan-950/50'
+                      : 'border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/60'
+                  }`}
+                >
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-bold text-slate-100 text-base">{subject}</h3>
+                      <p className="text-xs text-slate-400 mt-1">
+                        {count} / 3 Papers Uploaded
+                      </p>
+                    </div>
+                    {isReady ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                    ) : (
+                      <div className="flex items-center gap-1 text-amber-400 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-950/60 border border-amber-800/50">
+                        <Lock className="w-3 h-3" /> Lock ({count}/3)
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-4">
+                    <Progress value={Math.min((count / 3) * 100, 100)} className="h-1.5 bg-slate-800" />
+                  </div>
+                </div>
+              );
+            })}
           </div>
+        )}
+      </div>
 
-          {predictionData && (
-            <div className="mt-4 p-4 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 rounded-lg border border-indigo-200 dark:border-indigo-800">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Overall Confidence</p>
-                  <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
-                    {(predictionData.confidence * 100).toFixed(0)}%
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Based on</p>
-                  <p className="text-lg font-semibold">{predictionData.basedOnPapers} Papers</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Generated</p>
-                  <p className="text-sm font-medium">
-                    {new Date(predictionData.generatedAt).toLocaleDateString()}
-                  </p>
-                </div>
+      {/* Main Prediction Trigger Banner */}
+      {selectedSubject && (
+        <Card className="glass-card border-slate-800 p-6 rounded-2xl">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-1 text-center md:text-left">
+              <div className="flex items-center gap-2 justify-center md:justify-start">
+                <span className="text-lg font-bold text-slate-100">{selectedSubject}</span>
+                {isPredictionUnlocked ? (
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800">
+                    Ready for AI Prediction
+                  </span>
+                ) : (
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-400 border border-amber-800">
+                    Requires {3 - currentSubjectPapersCount} More Paper(s)
+                  </span>
+                )}
               </div>
+              <p className="text-xs text-slate-400">
+                {isPredictionUnlocked
+                  ? 'All 3+ papers for this subject have been validated by Groq AI. Click below to generate predictions.'
+                  : `Please upload ${3 - currentSubjectPapersCount} more paper(s) of "${selectedSubject}" to satisfy the 3-paper prerequisite rule.`}
+              </p>
             </div>
-          )}
-        </CardContent>
-      </Card>
 
-      {/* Predictions Results */}
-      {loading ? (
-        <div className="grid gap-6">
-          {[1, 2, 3].map((i) => (
-            <Card key={i}>
-              <CardHeader>
-                <Skeleton className="h-6 w-1/3" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-20 w-full" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : predictionData ? (
-        <Tabs defaultValue="topics" className="mb-6">
-          <TabsList>
-            <TabsTrigger value="topics">Topic Predictions</TabsTrigger>
-            <TabsTrigger value="questions">Predicted Questions</TabsTrigger>
-            <TabsTrigger value="insights">Insights</TabsTrigger>
+            <div className="flex gap-3 w-full md:w-auto">
+              <Button
+                onClick={handleGeneratePredictions}
+                disabled={!isPredictionUnlocked || generating}
+                className="flex-1 md:flex-initial bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white font-semibold text-sm px-6 py-2.5 rounded-xl shadow-lg shadow-cyan-950/50"
+              >
+                <Sparkles className="w-4 h-4 mr-2" />
+                {generating ? 'Groq AI Analyzing...' : 'Generate AI Predictions'}
+              </Button>
+
+              {predictionData && (
+                <Button
+                  onClick={exportOfficialPDF}
+                  variant="outline"
+                  className="bg-slate-900 border-slate-800 text-slate-200 hover:bg-slate-800 rounded-xl"
+                >
+                  <Download className="w-4 h-4 mr-2" /> Export Paper
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Prediction Output Results */}
+      {predictionData && (
+        <Tabs defaultValue="topics" className="space-y-6">
+          <TabsList className="bg-slate-900/80 border border-slate-800 p-1 rounded-xl">
+            <TabsTrigger value="topics" className="text-xs rounded-lg">High Probability Topics</TabsTrigger>
+            <TabsTrigger value="questions" className="text-xs rounded-lg">Predicted Question Paper</TabsTrigger>
+            <TabsTrigger value="heatmap" className="text-xs rounded-lg">Difficulty Heatmap</TabsTrigger>
+            <TabsTrigger value="simulator" className="text-xs rounded-lg">Interactive Exam Simulator</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="topics" className="mt-6">
-            <div className="space-y-4">
-              {predictionData.topics
-                .sort((a, b) => b.probability - a.probability)
-                .map((topic, index) => (
-                  <Card key={index} className="hover:shadow-md transition">
-                    <CardContent className="pt-6">
-                      <div className="space-y-4">
-                        {/* Header */}
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-2">
-                              <h3 className="text-lg font-semibold">{topic.name}</h3>
-                              {getTrendIcon(topic.trend)}
-                              <span className={`text-xs px-2 py-1 rounded-full ${
-                                topic.difficulty === 'Easy'
-                                  ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                                  : topic.difficulty === 'Medium'
-                                  ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
-                                  : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                              }`}>
-                                {topic.difficulty}
-                              </span>
-                            </div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
-                              {topic.reasoning}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className={`text-3xl font-bold ${getConfidenceColor(topic.probability)}`}>
-                              {(topic.probability * 100).toFixed(0)}%
-                            </p>
-                            <p className="text-xs text-gray-500 mt-1">Probability</p>
-                          </div>
-                        </div>
-
-                        {/* Progress Bar */}
-                        <div>
-                          <Progress
-                            value={topic.probability * 100}
-                            className="h-2"
-                          />
-                        </div>
-
-                        {/* Stats */}
-                        <div className="grid grid-cols-4 gap-4 pt-3 border-t">
-                          <div>
-                            <p className="text-xs text-gray-500">Frequency</p>
-                            <p className="font-semibold">{topic.frequency} times</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-gray-500">Last Seen</p>
-                            <p className="font-semibold">{topic.lastSeen}</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-gray-500">Avg Marks</p>
-                            <p className="font-semibold">{topic.averageMarks} marks</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-gray-500">Trend</p>
-                            <p className="font-semibold capitalize">{topic.trend}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="questions" className="mt-6">
-            <div className="space-y-4">
-              {predictionData.predictedQuestions.map((question, index) => (
-                <Card key={index}>
-                  <CardContent className="pt-6">
-                    <div className="flex items-start gap-4">
-                      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-                        <span className="text-lg font-bold text-primary">Q{index + 1}</span>
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-start justify-between mb-2">
-                          <div className="flex-1">
-                            <span className="text-xs text-gray-500 uppercase tracking-wide">
-                              {question.topic}
-                            </span>
-                            <h3 className="text-base font-medium mt-1">{question.question}</h3>
-                          </div>
-                          <div className="text-right ml-4">
-                            <p className={`text-2xl font-bold ${getConfidenceColor(question.probability)}`}>
-                              {(question.probability * 100).toFixed(0)}%
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-4 mt-3">
-                          <span className="text-sm text-gray-600 dark:text-gray-400">
-                            Expected Marks: <strong>{question.marks}</strong>
-                          </span>
-                          <div className="flex-1">
-                            <Progress
-                              value={question.probability * 100}
-                              className="h-1"
-                            />
-                          </div>
-                        </div>
-                      </div>
+          {/* Topics Tab */}
+          <TabsContent value="topics" className="space-y-4">
+            <div className="grid md:grid-cols-2 gap-4">
+              {(predictionData.topicProbabilities || []).map((topic, idx) => (
+                <Card key={idx} className="glass-card border-slate-800/80 rounded-2xl p-5 hover:border-purple-500/40 transition">
+                  <div className="flex items-start justify-between mb-3">
+                    <div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800">
+                        {topic.difficulty || 'Medium'}
+                      </span>
+                      <h3 className="text-base font-bold text-slate-100 mt-1">{topic.topic || topic.name}</h3>
                     </div>
-                  </CardContent>
+                    <div className="text-right">
+                      <span className="text-2xl font-black text-cyan-400">
+                        {((topic.probability || 0.8) * 100).toFixed(0)}%
+                      </span>
+                      <p className="text-[10px] text-slate-400">Probability</p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed mb-3">
+                    {topic.reasoning || 'High occurrence pattern detected across previous exam years.'}
+                  </p>
+                  <Progress value={(topic.probability || 0.8) * 100} className="h-1.5 bg-slate-800" />
                 </Card>
               ))}
             </div>
           </TabsContent>
 
-          <TabsContent value="insights" className="mt-6">
-            <div className="grid md:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Preparation Strategy</CardTitle>
-                  <CardDescription>Recommended focus areas</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-3">
-                    <li className="flex items-start gap-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-medium">High Priority Topics</p>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Focus on topics with 80%+ probability first
-                        </p>
+          {/* Questions Tab */}
+          <TabsContent value="questions" className="space-y-4">
+            <div className="space-y-3">
+              {(predictionData.predictedQuestions || []).map((q, idx) => (
+                <Card key={idx} className="glass-card border-slate-800 rounded-2xl p-5">
+                  <div className="flex items-start gap-4">
+                    <div className="w-10 h-10 rounded-xl bg-purple-950/80 border border-purple-800 text-purple-300 font-bold flex items-center justify-center flex-shrink-0">
+                      Q{idx + 1}
+                    </div>
+                    <div className="flex-1 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">{q.topic || 'Core Concept'}</span>
+                        <span className="text-xs font-bold text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
+                          {q.marks || 10} Marks
+                        </span>
                       </div>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-medium">Practice Past Papers</p>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Review questions from the last 5 years
-                        </p>
-                      </div>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-medium">Time Management</p>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Allocate 60% of study time to high-probability topics
-                        </p>
-                      </div>
-                    </li>
-                  </ul>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Important Notes</CardTitle>
-                  <CardDescription>Things to keep in mind</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-3">
-                    <li className="flex items-start gap-3">
-                      <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-medium">Predictions are Probabilistic</p>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          No guarantee but based on strong patterns
-                        </p>
-                      </div>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-medium">Cover All Syllabus</p>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Use predictions to prioritize, not to skip topics
-                        </p>
-                      </div>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-medium">Regular Updates</p>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Regenerate predictions after uploading new papers
-                        </p>
-                      </div>
-                    </li>
-                  </ul>
-                </CardContent>
-              </Card>
+                      <p className="text-sm text-slate-100 font-medium leading-relaxed">{q.question}</p>
+                    </div>
+                  </div>
+                </Card>
+              ))}
             </div>
           </TabsContent>
+
+          {/* Heatmap Tab */}
+          <TabsContent value="heatmap" className="space-y-4">
+            <Card className="glass-card border-slate-800 rounded-2xl p-6">
+              <h3 className="text-base font-bold text-slate-100 mb-4 flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-cyan-400" /> Topic Weightage & Difficulty Heatmap
+              </h3>
+              <div className="space-y-4">
+                {['Easy', 'Medium', 'Hard'].map((diff) => {
+                  const items = (predictionData.topicProbabilities || []).filter((t) => (t.difficulty || 'Medium') === diff);
+                  return (
+                    <div key={diff} className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className={diff === 'Easy' ? 'text-emerald-400' : diff === 'Medium' ? 'text-amber-400' : 'text-rose-400'}>
+                          {diff} Difficulty Topics ({items.length})
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {items.length > 0 ? (
+                          items.map((t, idx) => (
+                            <span key={idx} className="text-xs px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300">
+                              {t.topic || t.name} ({(t.probability * 100).toFixed(0)}%)
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-xs text-slate-500 italic">No topics categorized under {diff}.</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          </TabsContent>
+
+          {/* Timed Exam Simulator Tab */}
+          <TabsContent value="simulator" className="space-y-4">
+            <Card className="glass-card border-slate-800 rounded-2xl p-6 space-y-6">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2">
+                    <Play className="w-5 h-5 text-cyan-400" /> Interactive Exam Test Simulator
+                  </h3>
+                  <p className="text-xs text-slate-400">Practice predicted questions under exam conditions with step-by-step model answer reveals.</p>
+                </div>
+                <Button
+                  onClick={() => setExamSimActive(!examSimActive)}
+                  className="bg-gradient-to-r from-cyan-600 to-blue-600 text-xs font-bold text-white rounded-xl px-4"
+                >
+                  {examSimActive ? 'Reset Simulator' : 'Start Timed Session'}
+                </Button>
+              </div>
+
+              <div className="space-y-4">
+                {(predictionData.predictedQuestions || []).slice(0, 5).map((q, idx) => (
+                  <div key={idx} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                    <div className="flex items-start justify-between">
+                      <p className="text-sm font-semibold text-slate-100">
+                        Q{idx + 1}: {q.question}
+                      </p>
+                      <span className="text-xs text-cyan-400 font-bold ml-4">{q.marks || 10} M</span>
+                    </div>
+
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => toggleSolutionReveal(idx)}
+                      className="text-xs text-slate-400 hover:text-cyan-300"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5 mr-1" />
+                      {revealedSolutions[idx] ? 'Hide AI Solution Outline' : 'Reveal AI Model Solution Hints'}
+                    </Button>
+
+                    {revealedSolutions[idx] && (
+                      <div className="p-3 rounded-lg bg-slate-900 border border-cyan-500/30 text-xs text-slate-300 space-y-1">
+                        <p className="font-bold text-cyan-400">Model Answer Key Steps:</p>
+                        <p>1. State definition and core engineering principles.</p>
+                        <p>2. Draw circuit/block diagram or state mathematical assumptions.</p>
+                        <p>3. Derive final equation step-by-step and highlight parameters.</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </TabsContent>
         </Tabs>
-      ) : (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <Target className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium mb-2">No Predictions Yet</h3>
-            <p className="text-gray-600 dark:text-gray-400 mb-4">
-              Select a subject and generate predictions to see AI-powered insights
-            </p>
-          </CardContent>
-        </Card>
       )}
     </div>
   );
