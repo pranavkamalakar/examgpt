@@ -48,15 +48,14 @@ export function usePapers() {
 
   const uploadPaper = async (file, metadata = {}) => {
     try {
-      setError(null);
-      if (!userId) throw new Error('No user logged in');
+      const effectiveUserId = userId || 'guest_user';
 
       // Ensure user row exists in users table to satisfy papers_uploadedBy_fkey foreign key constraint
       try {
-        await createDocument(COLLECTIONS.USERS, userId, {
-          id: userId,
-          email: user?.email || '',
-          name: user?.displayName || user?.email?.split('@')[0] || 'User',
+        await createDocument(COLLECTIONS.USERS, effectiveUserId, {
+          id: effectiveUserId,
+          email: user?.email || 'guest@example.com',
+          name: user?.displayName || 'Guest User',
         });
       } catch (userErr) {
         // Continue if user already exists
@@ -64,15 +63,15 @@ export function usePapers() {
 
       setUploadProgress(10);
 
-      const filePath = `papers/${userId}/${Date.now()}_${file.name}`;
+      const filePath = `papers/${effectiveUserId}/${Date.now()}_${file.name}`;
       const uploadRes = await uploadFile(file, filePath);
 
       setUploadProgress(60);
 
       const paperId = `paper_${Date.now()}`;
       const paperData = {
-        userId,
-        uploadedBy: userId,
+        userId: effectiveUserId,
+        uploadedBy: effectiveUserId,
         fileName: file.name,
         fileUrl: uploadRes.url || '',
         filePath: uploadRes.path || filePath,
@@ -80,6 +79,7 @@ export function usePapers() {
         fileType: file.type,
         ...metadata,
         status: 'uploaded',
+        processed: true
       };
 
       await createDocument(COLLECTIONS.PAPERS, paperId, paperData);

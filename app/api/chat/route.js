@@ -37,15 +37,7 @@ export async function POST(request) {
       );
     }
 
-    if (!userId) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Missing required field: userId'
-        },
-        { status: 400 }
-      );
-    }
+    const activeUserId = userId || 'guest_user';
 
     // Get or create conversation
     let conversation;
@@ -66,9 +58,9 @@ export async function POST(request) {
       messages = conversation.messages || [];
     } else {
       // Create new conversation
-      const newConversationId = `conv_${userId}_${Date.now()}`;
+      const newConversationId = `conv_${activeUserId}_${Date.now()}`;
       await createDocument(COLLECTIONS.CHAT_CONVERSATIONS, newConversationId, {
-        userId,
+        userId: activeUserId,
         title: message.substring(0, 50) + (message.length > 50 ? '...' : ''),
         context,
         messages: [],
@@ -77,7 +69,7 @@ export async function POST(request) {
 
       conversation = {
         id: newConversationId,
-        userId,
+        userId: activeUserId,
         context,
         messages: []
       };

@@ -62,6 +62,7 @@ export default function ChatPage() {
           conversationId,
           message: query,
           userId: user?.uid || 'guest_user',
+          context: { type: 'general' }
         })
       });
 
