@@ -122,59 +122,59 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="h-[calc(100vh-6.5rem)] flex flex-col space-y-4 animate-fade-in">
-      {/* Top Header */}
-      <div className="border-b border-slate-800 pb-4">
-        <h1 className="text-xl font-bold tracking-tight text-white">AI Chat Assistant</h1>
-        <p className="text-xs text-slate-400 mt-0.5">Ask questions about engineering concepts, formulas, or step-by-step problem solutions.</p>
+    <div className="h-[calc(100vh-6.5rem)] flex flex-col space-y-4">
+      {/* Header */}
+      <div className="border-b border-gray-200 pb-4">
+        <h1 className="text-2xl font-bold text-gray-900">Chat Assistant</h1>
+        <p className="text-xs text-gray-500 mt-1">Ask questions about engineering concepts, formulas, or problem solutions.</p>
       </div>
 
       {/* Main Chat Container */}
-      <Card className="flex-1 bg-slate-900/60 border-slate-800 rounded-xl flex flex-col overflow-hidden">
+      <Card className="flex-1 bg-white border-gray-200 rounded-lg flex flex-col overflow-hidden">
         {/* Messages List */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {messages.map((message, index) => (
             <div
               key={index}
-              className={`flex gap-4 ${
+              className={`flex gap-3 ${
                 message.role === 'user' ? 'flex-row-reverse' : ''
               }`}
             >
               {/* Avatar */}
               <div
-                className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-white text-xs font-semibold ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-white text-xs font-bold ${
                   message.role === 'user'
                     ? 'bg-indigo-600'
-                    : 'bg-slate-800 border border-slate-700'
+                    : 'bg-gray-700'
                 }`}
               >
                 {message.role === 'user' ? (
                   <User className="w-4 h-4" />
                 ) : (
-                  <Bot className="w-4 h-4 text-indigo-400" />
+                  <Bot className="w-4 h-4 text-white" />
                 )}
               </div>
 
               {/* Message Bubble */}
               <div className="group relative max-w-[80%] space-y-1">
                 <div
-                  className={`p-4 rounded-xl text-sm leading-relaxed ${
+                  className={`p-4 rounded-lg text-sm leading-relaxed ${
                     message.role === 'user'
-                      ? 'bg-indigo-600 text-white rounded-tr-none'
-                      : 'bg-slate-950 border border-slate-800 text-slate-200 rounded-tl-none'
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-gray-100 border border-gray-200 text-gray-900'
                   }`}
                 >
                   <div className="whitespace-pre-wrap">{renderFormattedText(message.content)}</div>
                 </div>
 
-                <div className="flex items-center gap-2 px-1 text-[10px] text-slate-500">
+                <div className="flex items-center gap-2 px-1 text-[10px] text-gray-400">
                   <span>{new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   <button
                     onClick={() => copyMessageContent(message.content, index)}
-                    className="opacity-0 group-hover:opacity-100 transition hover:text-slate-300"
+                    className="opacity-0 group-hover:opacity-100 transition hover:text-gray-600"
                     title="Copy text"
                   >
-                    {copiedIndex === index ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                    {copiedIndex === index ? <Check className="w-3 h-3 text-green-600" /> : <Copy className="w-3 h-3" />}
                   </button>
                 </div>
               </div>
@@ -183,12 +183,12 @@ export default function ChatPage() {
 
           {/* Loading state */}
           {isLoading && (
-            <div className="flex gap-4">
-              <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center">
-                <Bot className="w-4 h-4 text-indigo-400 animate-pulse" />
+            <div className="flex gap-3">
+              <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center">
+                <Bot className="w-4 h-4 text-white animate-pulse" />
               </div>
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 rounded-tl-none flex items-center gap-2 text-slate-400 text-xs">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-400" />
+              <div className="p-4 rounded-lg bg-gray-100 border border-gray-200 flex items-center gap-2 text-gray-600 text-xs">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-600" />
                 <span>Thinking...</span>
               </div>
             </div>
@@ -198,12 +198,12 @@ export default function ChatPage() {
         </div>
 
         {/* Prompt Chips Bar */}
-        <div className="px-4 py-2 border-t border-slate-800/80 bg-slate-950/60 flex gap-2 overflow-x-auto no-scrollbar">
+        <div className="px-4 py-2 border-t border-gray-200 bg-gray-50 flex gap-2 overflow-x-auto no-scrollbar">
           {PROMPT_CHIPS.map((chip, i) => (
             <button
               key={i}
               onClick={() => handleSend(chip)}
-              className="px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-indigo-500/50 text-slate-300 text-xs flex-shrink-0 transition"
+              className="px-3 py-1 rounded bg-white border border-gray-300 hover:border-indigo-500 text-gray-700 text-xs flex-shrink-0 transition"
             >
               {chip}
             </button>
@@ -211,7 +211,7 @@ export default function ChatPage() {
         </div>
 
         {/* Input Footer */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950">
+        <div className="p-4 border-t border-gray-200 bg-white">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -223,13 +223,13 @@ export default function ChatPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask an engineering concept, math formula, or question..."
-              className="flex-1 bg-slate-900 border-slate-800 text-slate-100 text-sm focus:border-indigo-500 rounded-lg"
+              className="flex-1 bg-white border-gray-300 text-gray-900 text-sm focus:border-indigo-500 rounded-md"
               disabled={isLoading}
             />
             <Button
               type="submit"
               disabled={isLoading || !input.trim()}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg px-4"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-md px-4"
             >
               <Send className="w-4 h-4" />
             </Button>

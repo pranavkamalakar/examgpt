@@ -40,7 +40,7 @@ export default function FormulasPage() {
   const copyFormula = (formulaObj) => {
     navigator.clipboard.writeText(formulaObj.formula);
     setCopiedId(formulaObj.id);
-    toast.success('Formula LaTeX copied to clipboard');
+    toast.success('Formula LaTeX copied');
     setTimeout(() => setCopiedId(null), 2000);
   };
 
@@ -126,36 +126,31 @@ export default function FormulasPage() {
   };
 
   return (
-    <div className="space-y-8 animate-fade-in pb-12">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-2">
-            <BookOpen className="w-3.5 h-3.5" /> 4-Year B.Tech Engineering Vault
-          </div>
-          <h1 className="text-3xl font-extrabold tracking-tight gradient-text">Formulas & Equations</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            Search, export KaTeX equations, and compute solutions across B.Tech Engineering disciplines.
-          </p>
-        </div>
+      <div className="border-b border-gray-200 pb-4">
+        <h1 className="text-2xl font-bold text-gray-900">Formulas & Equations</h1>
+        <p className="text-xs text-gray-500 mt-1">
+          Reference and step-by-step solver for 4-year B.Tech Engineering formulas.
+        </p>
       </div>
 
       {/* Controls Bar */}
-      <div className="glass-card p-4 rounded-2xl flex flex-col md:flex-row gap-4 items-center justify-between">
+      <div className="bg-white p-4 rounded-lg border border-gray-200 flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="relative flex-1 w-full">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
           <Input
-            placeholder="Search by title, formula, or concept (e.g. Fourier, Laplace, Stress)..."
+            placeholder="Search by title, formula, or concept (e.g. Fourier, Laplace)..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 bg-slate-900/80 border-slate-800 focus:border-cyan-500 text-sm text-slate-100 rounded-xl"
+            className="pl-9 bg-white border-gray-300 text-sm text-gray-900 rounded-md"
           />
         </div>
         <div className="flex gap-2 w-full md:w-auto">
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
-            className="bg-slate-900 border border-slate-800 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-purple-500"
+            className="bg-white border border-gray-300 text-gray-700 text-xs rounded-md px-3 py-2 focus:outline-none focus:border-indigo-500"
           >
             <option value="all">All Years (FE - BE)</option>
             <option value="FE">First Year (FE)</option>
@@ -167,121 +162,116 @@ export default function FormulasPage() {
       </div>
 
       <Tabs defaultValue="all" className="space-y-6">
-        <TabsList className="bg-slate-900/70 border border-slate-800 p-1 rounded-xl">
-          <TabsTrigger value="all" onClick={() => setSelectedSubject('all')} className="rounded-lg text-xs">
-            All Disciplines ({BTECH_FORMULAS.length})
+        <TabsList className="bg-white border border-gray-200 p-1 rounded-md">
+          <TabsTrigger value="all" onClick={() => setSelectedSubject('all')} className="rounded text-xs">
+            All ({BTECH_FORMULAS.length})
           </TabsTrigger>
-          <TabsTrigger value="math" onClick={() => setSelectedSubject('Engineering Mathematics')} className="rounded-lg text-xs">
+          <TabsTrigger value="math" onClick={() => setSelectedSubject('Engineering Mathematics')} className="rounded text-xs">
             Engg Mathematics
           </TabsTrigger>
-          <TabsTrigger value="cs" onClick={() => setSelectedSubject('Computer Science & IT')} className="rounded-lg text-xs">
+          <TabsTrigger value="cs" onClick={() => setSelectedSubject('Computer Science & IT')} className="rounded text-xs">
             CS & IT
           </TabsTrigger>
-          <TabsTrigger value="ece" onClick={() => setSelectedSubject('Electronics & Electrical')} className="rounded-lg text-xs">
+          <TabsTrigger value="ece" onClick={() => setSelectedSubject('Electronics & Electrical')} className="rounded text-xs">
             ECE / EEE
           </TabsTrigger>
-          <TabsTrigger value="mech" onClick={() => setSelectedSubject('Mechanical & Civil')} className="rounded-lg text-xs">
+          <TabsTrigger value="mech" onClick={() => setSelectedSubject('Mechanical & Civil')} className="rounded text-xs">
             Mech / Civil
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="space-y-6">
-          <div className="grid md:grid-cols-2 gap-6">
+          <div className="grid md:grid-cols-2 gap-4">
             {filteredFormulas.map((formula) => (
-              <Card key={formula.id} className="glass-card glass-card-hover border-slate-800/80 rounded-2xl overflow-hidden">
-                <CardHeader className="pb-3 border-b border-slate-800/60">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-950/80 text-purple-300 border border-purple-800/50">
-                          {formula.year}
-                        </span>
-                        <span className="text-[10px] font-medium text-slate-400">
-                          {formula.subject} • {formula.topic}
-                        </span>
-                      </div>
-                      <CardTitle className="text-base font-bold text-slate-100">{formula.title}</CardTitle>
+              <Card key={formula.id} className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 border border-gray-200">
+                        {formula.year}
+                      </span>
+                      <span className="text-[10px] text-gray-500">
+                        {formula.subject} • {formula.topic}
+                      </span>
                     </div>
-                    <div className="flex gap-1">
-                      {formula.variables && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleSolveFormula(formula)}
-                          className="h-8 w-8 text-cyan-400 hover:text-cyan-300 hover:bg-cyan-950/50 rounded-lg"
-                          title="Interactive Solver"
-                        >
-                          <Calculator className="w-4 h-4" />
-                        </Button>
-                      )}
+                    <CardTitle className="text-base font-bold text-gray-900">{formula.title}</CardTitle>
+                  </div>
+                  <div className="flex gap-1">
+                    {formula.variables && (
                       <Button
                         variant="ghost"
-                        size="icon"
-                        onClick={() => copyFormula(formula)}
-                        className="h-8 w-8 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg"
-                        title="Copy LaTeX"
+                        size="xs"
+                        onClick={() => handleSolveFormula(formula)}
+                        className="text-indigo-600 hover:bg-indigo-50"
+                        title="Solver"
                       >
-                        {copiedId === formula.id ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                        <Calculator className="w-4 h-4" />
                       </Button>
-                    </div>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => copyFormula(formula)}
+                      className="text-gray-500 hover:bg-gray-100"
+                      title="Copy LaTeX"
+                    >
+                      {copiedId === formula.id ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                    </Button>
                   </div>
-                </CardHeader>
-                <CardContent className="pt-4 space-y-3">
-                  <div
-                    className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/80 text-cyan-200 text-center overflow-x-auto"
-                    dangerouslySetInnerHTML={renderLaTeX(formula.formula)}
-                  />
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    {formula.description}
-                  </p>
-                </CardContent>
+                </div>
+
+                <div
+                  className="p-3 rounded bg-gray-50 border border-gray-200 text-gray-900 text-center overflow-x-auto text-sm"
+                  dangerouslySetInnerHTML={renderLaTeX(formula.formula)}
+                />
+                <p className="text-xs text-gray-600 leading-relaxed">
+                  {formula.description}
+                </p>
               </Card>
             ))}
           </div>
         </TabsContent>
 
-        {/* Solver Card Modal / Floating Panel */}
+        {/* Solver Card */}
         {activeFormulaForCalc && activeFormulaForCalc.variables && (
-          <Card className="glass-card border-cyan-500/30 rounded-2xl glow-cyan p-6">
-            <CardHeader className="p-0 mb-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-cyan-400 font-semibold text-sm">
-                  <Calculator className="w-4 h-4" /> Interactive Formula Solver: {activeFormulaForCalc.title}
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => setActiveFormulaForCalc(null)} className="text-slate-400 hover:text-slate-200">
-                  Close Solver
-                </Button>
+          <Card className="bg-white border border-indigo-200 rounded-lg p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
+              <div className="flex items-center gap-2 text-indigo-600 font-semibold text-sm">
+                <Calculator className="w-4 h-4" /> Formula Solver: {activeFormulaForCalc.title}
               </div>
-            </CardHeader>
-            <CardContent className="p-0 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                {activeFormulaForCalc.variables.map((v) => (
-                  <div key={v.key} className="space-y-1">
-                    <label className="text-xs font-medium text-slate-300">{v.label}</label>
-                    <Input
-                      type="number"
-                      value={calcInputs[v.key] ?? v.default}
-                      onChange={(e) => setCalcInputs({ ...calcInputs, [v.key]: e.target.value })}
-                      className="bg-slate-900 border-slate-800 text-xs text-cyan-300"
-                    />
-                  </div>
-                ))}
-              </div>
-              <Button onClick={calculateSolution} className="bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-xs font-semibold px-4 py-2 rounded-xl">
-                <Sparkles className="w-3.5 h-3.5 mr-1.5" /> Calculate Step-by-Step Solution
+              <Button variant="ghost" size="xs" onClick={() => setActiveFormulaForCalc(null)} className="text-gray-500">
+                Close
               </Button>
+            </div>
 
-              {calcResult && (
-                <div className="p-4 rounded-xl bg-slate-950 border border-emerald-500/30 space-y-2">
-                  <p className="text-sm font-bold text-emerald-400">{calcResult.summary}</p>
-                  <div className="space-y-1 text-xs font-mono text-slate-300">
-                    {calcResult.steps.map((step, idx) => (
-                      <p key={idx}>{step}</p>
-                    ))}
-                  </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              {activeFormulaForCalc.variables.map((v) => (
+                <div key={v.key} className="space-y-1">
+                  <label className="text-xs font-medium text-gray-700">{v.label}</label>
+                  <Input
+                    type="number"
+                    value={calcInputs[v.key] ?? v.default}
+                    onChange={(e) => setCalcInputs({ ...calcInputs, [v.key]: e.target.value })}
+                    className="bg-white border-gray-300 text-xs text-gray-900 rounded"
+                  />
                 </div>
-              )}
-            </CardContent>
+              ))}
+            </div>
+
+            <Button onClick={calculateSolution} className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-4 py-2 rounded-md">
+              Calculate Solution
+            </Button>
+
+            {calcResult && (
+              <div className="p-3 rounded bg-green-50 border border-green-200 space-y-1.5">
+                <p className="text-xs font-bold text-green-800">{calcResult.summary}</p>
+                <div className="space-y-1 text-xs text-gray-700 font-mono">
+                  {calcResult.steps.map((step, idx) => (
+                    <p key={idx}>{step}</p>
+                  ))}
+                </div>
+              </div>
+            )}
           </Card>
         )}
       </Tabs>
