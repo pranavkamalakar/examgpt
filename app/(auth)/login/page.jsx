@@ -16,6 +16,15 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
+    // Check if error message present in URL
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlError = urlParams.get('error');
+      if (urlError) {
+        toast.error(decodeURIComponent(urlError));
+      }
+    }
+
     if (user && !loading) {
       router.push('/dashboard');
     }
