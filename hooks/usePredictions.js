@@ -2,19 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  addDoc,
-  updateDoc,
-  query,
+  getDocuments,
+  getDocument,
+  createDocument,
+  updateDocument,
   where,
   orderBy,
   limit,
-  onSnapshot,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+  COLLECTIONS
+} from '@/lib/firestore';
 import { useAuth } from './useAuth';
 
 export function usePredictions(subject = null) {
@@ -24,71 +20,58 @@ export function usePredictions(subject = null) {
   const [error, setError] = useState(null);
   const [generating, setGenerating] = useState(false);
 
-  useEffect(() => {
-    if (!user) {
+  const userId = user?.uid || user?.id;
+
+  const fetchPredictions = async () => {
+    if (!userId) {
       setPredictions([]);
       setLoading(false);
       return;
     }
 
-    setLoading(true);
-    const predictionsRef = collection(db, 'predictions');
-    let q;
-
-    if (subject) {
-      q = query(
-        predictionsRef,
-        where('userId', '==', user.uid),
-        where('subject', '==', subject),
+    try {
+      setLoading(true);
+      const constraints = [
+        where('userId', '==', userId),
         orderBy('createdAt', 'desc')
-      );
-    } else {
-      q = query(
-        predictionsRef,
-        where('userId', '==', user.uid),
-        orderBy('createdAt', 'desc')
-      );
-    }
+      ];
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const predictionsData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-        setPredictions(predictionsData);
-        setLoading(false);
-      },
-      (error) => {
-        setError(error.message);
-        setLoading(false);
+      if (subject) {
+        constraints.splice(1, 0, where('subjectId', '==', subject));
       }
-    );
 
-    return unsubscribe;
-  }, [user, subject]);
+      const data = await getDocuments(COLLECTIONS.PREDICTIONS, constraints);
+      setPredictions(data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPredictions();
+  }, [userId, subject]);
 
   const generatePredictions = async (predictionData) => {
     try {
       setError(null);
       setGenerating(true);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const predictionsRef = collection(db, 'predictions');
+      const predictionId = `prediction_${Date.now()}`;
       const data = {
-        userId: user.uid,
+        userId,
         ...predictionData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         status: 'completed',
       };
 
-      const docRef = await addDoc(predictionsRef, data);
-      return { id: docRef.id, ...data };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await createDocument(COLLECTIONS.PREDICTIONS, predictionId, data);
+      await fetchPredictions();
+      return { id: predictionId, ...data };
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setGenerating(false);
     }
@@ -97,106 +80,87 @@ export function usePredictions(subject = null) {
   const getPrediction = async (predictionId) => {
     try {
       setError(null);
-      const predictionRef = doc(db, 'predictions', predictionId);
-      const predictionDoc = await getDoc(predictionRef);
-
-      if (predictionDoc.exists()) {
-        return { id: predictionDoc.id, ...predictionDoc.data() };
-      }
-      return null;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      return await getDocument(COLLECTIONS.PREDICTIONS, predictionId);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const updatePrediction = async (predictionId, updates) => {
     try {
       setError(null);
-      const predictionRef = doc(db, 'predictions', predictionId);
-      await updateDoc(predictionRef, {
-        ...updates,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await updateDocument(COLLECTIONS.PREDICTIONS, predictionId, updates);
+      await fetchPredictions();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getLatestPrediction = async (subject) => {
+  const getLatestPrediction = async (subjectId) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const predictionsRef = collection(db, 'predictions');
-      const q = query(
-        predictionsRef,
-        where('userId', '==', user.uid),
-        where('subject', '==', subject),
+      const data = await getDocuments(COLLECTIONS.PREDICTIONS, [
+        where('userId', '==', userId),
+        where('subjectId', '==', subjectId),
         orderBy('createdAt', 'desc'),
         limit(1)
-      );
+      ]);
 
-      const snapshot = await getDocs(q);
-      if (snapshot.empty) return null;
-
-      const doc = snapshot.docs[0];
-      return { id: doc.id, ...doc.data() };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      return data[0] || null;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getHighProbabilityTopics = async (subject, minProbability = 0.7) => {
+  const getHighProbabilityTopics = async (subjectId, minProbability = 0.7) => {
     try {
       setError(null);
-      const latestPrediction = await getLatestPrediction(subject);
+      const latestPrediction = await getLatestPrediction(subjectId);
 
-      if (!latestPrediction || !latestPrediction.topics) return [];
+      if (!latestPrediction || !latestPrediction.topicProbabilities) return [];
 
-      return latestPrediction.topics.filter(
-        (topic) => topic.probability >= minProbability
+      return latestPrediction.topicProbabilities.filter(
+        (topic) => (topic.probability || topic.weight || 0) >= minProbability
       );
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getPredictedQuestions = async (subject) => {
+  const getPredictedQuestions = async (subjectId) => {
     try {
       setError(null);
-      const latestPrediction = await getLatestPrediction(subject);
+      const latestPrediction = await getLatestPrediction(subjectId);
 
       if (!latestPrediction) return [];
 
       return latestPrediction.predictedQuestions || [];
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getTopicTrends = async (subject, topic) => {
+  const getTopicTrends = async (subjectId, topic) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const predictionsRef = collection(db, 'predictions');
-      const q = query(
-        predictionsRef,
-        where('userId', '==', user.uid),
-        where('subject', '==', subject),
+      const docs = await getDocuments(COLLECTIONS.PREDICTIONS, [
+        where('userId', '==', userId),
+        where('subjectId', '==', subjectId),
         orderBy('createdAt', 'desc')
-      );
+      ]);
 
-      const snapshot = await getDocs(q);
-      const trends = snapshot.docs
-        .map((doc) => {
-          const data = doc.data();
-          const topicData = data.topics?.find((t) => t.name === topic);
+      const trends = docs
+        .map((data) => {
+          const topicData = data.topicProbabilities?.find((t) => t.name === topic || t.topic === topic);
           return topicData
             ? {
                 date: data.createdAt,
@@ -208,9 +172,9 @@ export function usePredictions(subject = null) {
         .filter((item) => item !== null);
 
       return trends;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -222,9 +186,9 @@ export function usePredictions(subject = null) {
         feedback,
         ratedAt: new Date().toISOString(),
       });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 

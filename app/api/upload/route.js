@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { uploadPaper } from '@/lib/storage';
 import { createDocument, COLLECTIONS } from '@/lib/firestore';
 import { paperUploadSchema, validate } from '@/lib/validations';
+import { parsePDFWithLlama } from '@/lib/llamaparse';
 
 export async function POST(request) {
   try {
@@ -71,7 +72,7 @@ export async function POST(request) {
       );
     }
 
-    // Upload file to Firebase Storage
+    // Upload file to Storage
     const uploadResult = await uploadPaper(file, userId, subjectId);
 
     if (!uploadResult.success) {
@@ -84,7 +85,26 @@ export async function POST(request) {
       );
     }
 
-    // Create paper document in Firestore
+    // Call LlamaParse to extract high-fidelity text/markdown if it's a PDF
+    let parsedContent = '';
+    let paperStatus = 'uploaded';
+
+    if (file.type === 'application/pdf') {
+      try {
+        const fileBuffer = Buffer.from(await file.arrayBuffer());
+        const parseResult = await parsePDFWithLlama(fileBuffer, file.name);
+        if (parseResult.success) {
+          parsedContent = parseResult.markdown;
+          paperStatus = 'parsed';
+        } else {
+          console.warn('[Upload API] LlamaParse failed, falling back to basic upload:', parseResult.error);
+        }
+      } catch (err) {
+        console.error('[Upload API] Error parsing PDF with LlamaParse:', err);
+      }
+    }
+
+    // Create paper document in database
     const paperId = `paper_${userId}_${subjectId}_${Date.now()}`;
     await createDocument(COLLECTIONS.PAPERS, paperId, {
       uploadedBy: userId,
@@ -99,8 +119,9 @@ export async function POST(request) {
       fileName: file.name,
       fileType: file.type,
       fileSize: file.size,
-      status: 'uploaded',
+      status: paperStatus,
       processed: false,
+      parsedContent: parsedContent || null,
       questionsExtracted: 0
     });
 

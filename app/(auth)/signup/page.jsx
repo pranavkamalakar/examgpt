@@ -64,17 +64,12 @@ export default function SignupPage() {
 
   const handleGoogleSignup = async () => {
     setIsLoading(true);
-
     const result = await signInWithGoogle();
 
-    if (result.success) {
-      toast.success('Account created successfully!');
-      router.push('/dashboard?welcome=true');
-    } else {
-      toast.error(result.error || 'Signup failed');
+    if (!result.success) {
+      toast.error(result.error || 'Google sign-up failed');
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   };
 
   return (

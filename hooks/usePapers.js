@@ -2,20 +2,17 @@
 
 import { useState, useEffect } from 'react';
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  query,
+  getUserPapers,
+  createDocument,
+  getDocument,
+  updateDocument,
+  deleteDocument,
+  getDocuments,
   where,
   orderBy,
-  onSnapshot,
-} from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
-import { db, storage } from '@/lib/firebase';
+  COLLECTIONS
+} from '@/lib/firestore';
+import { uploadFile, deleteFile as removeFile } from '@/lib/storage';
 import { useAuth } from './useAuth';
 
 export function usePapers() {
@@ -25,77 +22,68 @@ export function usePapers() {
   const [error, setError] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(0);
 
-  useEffect(() => {
-    if (!user) {
+  const userId = user?.uid || user?.id;
+
+  const fetchPapers = async () => {
+    if (!userId) {
       setPapers([]);
       setLoading(false);
       return;
     }
 
-    setLoading(true);
-    const papersRef = collection(db, 'papers');
-    const q = query(
-      papersRef,
-      where('userId', '==', user.uid),
-      orderBy('createdAt', 'desc')
-    );
+    try {
+      setLoading(true);
+      const data = await getUserPapers(userId);
+      setPapers(data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const papersData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-        setPapers(papersData);
-        setLoading(false);
-      },
-      (error) => {
-        setError(error.message);
-        setLoading(false);
-      }
-    );
-
-    return unsubscribe;
-  }, [user]);
+  useEffect(() => {
+    fetchPapers();
+  }, [userId]);
 
   const uploadPaper = async (file, metadata = {}) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      setUploadProgress(0);
+      setUploadProgress(10);
 
-      // Upload file to Firebase Storage
-      const fileRef = ref(storage, `papers/${user.uid}/${Date.now()}_${file.name}`);
-      const uploadResult = await uploadBytes(fileRef, file);
-      const downloadURL = await getDownloadURL(uploadResult.ref);
+      const filePath = `papers/${userId}/${Date.now()}_${file.name}`;
+      const uploadRes = await uploadFile(file, filePath);
 
-      setUploadProgress(50);
+      if (!uploadRes.success) {
+        throw new Error(uploadRes.error || 'Failed to upload paper file');
+      }
 
-      // Create paper document in Firestore
+      setUploadProgress(60);
+
+      const paperId = `paper_${Date.now()}`;
       const paperData = {
-        userId: user.uid,
+        userId,
+        uploadedBy: userId,
         fileName: file.name,
-        fileUrl: downloadURL,
-        filePath: uploadResult.ref.fullPath,
+        fileUrl: uploadRes.url,
+        filePath: uploadRes.path,
         fileSize: file.size,
         fileType: file.type,
         ...metadata,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         status: 'uploaded',
       };
 
-      const papersRef = collection(db, 'papers');
-      const docRef = await addDoc(papersRef, paperData);
+      await createDocument(COLLECTIONS.PAPERS, paperId, paperData);
 
       setUploadProgress(100);
+      await fetchPapers();
 
-      return { id: docRef.id, ...paperData };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      return { id: paperId, ...paperData };
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setUploadProgress(0);
     }
@@ -104,30 +92,21 @@ export function usePapers() {
   const getPaper = async (paperId) => {
     try {
       setError(null);
-      const paperRef = doc(db, 'papers', paperId);
-      const paperDoc = await getDoc(paperRef);
-
-      if (paperDoc.exists()) {
-        return { id: paperDoc.id, ...paperDoc.data() };
-      }
-      return null;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      return await getDocument(COLLECTIONS.PAPERS, paperId);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const updatePaper = async (paperId, updates) => {
     try {
       setError(null);
-      const paperRef = doc(db, 'papers', paperId);
-      await updateDoc(paperRef, {
-        ...updates,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await updateDocument(COLLECTIONS.PAPERS, paperId, updates);
+      await fetchPapers();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -137,59 +116,46 @@ export function usePapers() {
       const paper = await getPaper(paperId);
 
       if (paper && paper.filePath) {
-        // Delete file from storage
-        const fileRef = ref(storage, paper.filePath);
-        await deleteObject(fileRef);
+        await removeFile(paper.filePath);
       }
 
-      // Delete document from Firestore
-      const paperRef = doc(db, 'papers', paperId);
-      await deleteDoc(paperRef);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await deleteDocument(COLLECTIONS.PAPERS, paperId);
+      await fetchPapers();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const getPapersBySubject = async (subject) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const papersRef = collection(db, 'papers');
-      const q = query(
-        papersRef,
-        where('userId', '==', user.uid),
-        where('subject', '==', subject),
+      return await getDocuments(COLLECTIONS.PAPERS, [
+        where('uploadedBy', '==', userId),
+        where('subjectId', '==', subject),
         orderBy('createdAt', 'desc')
-      );
-
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      ]);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const getPapersByYear = async (year) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const papersRef = collection(db, 'papers');
-      const q = query(
-        papersRef,
-        where('userId', '==', user.uid),
+      return await getDocuments(COLLECTIONS.PAPERS, [
+        where('uploadedBy', '==', userId),
         where('year', '==', year),
         orderBy('createdAt', 'desc')
-      );
-
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      ]);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 

@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getDocuments, createDocument, COLLECTIONS } from '@/lib/firestore';
+import { getDocuments, createDocument, COLLECTIONS, where, orderBy } from '@/lib/firestore';
 import { generatePredictions, generateMockPaper } from '@/lib/prediction-engine';
-import { where, orderBy } from 'firebase/firestore';
 
 export async function POST(request) {
   try {

@@ -2,19 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  addDoc,
-  updateDoc,
-  query,
+  getUserPracticeSessions as fetchUserPracticeSessions,
+  getDocuments,
+  getDocument,
+  createDocument,
+  updateDocument,
   where,
   orderBy,
   limit,
-  onSnapshot,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+  COLLECTIONS
+} from '@/lib/firestore';
 import { useAuth } from './useAuth';
 
 export function usePractice() {
@@ -25,115 +22,111 @@ export function usePractice() {
   const [error, setError] = useState(null);
   const [sessionActive, setSessionActive] = useState(false);
 
-  useEffect(() => {
-    if (!user) {
+  const userId = user?.uid || user?.id;
+
+  const loadSessions = async () => {
+    if (!userId) {
       setSessions([]);
       setLoading(false);
       return;
     }
 
-    setLoading(true);
-    const sessionsRef = collection(db, 'practiceSessions');
-    const q = query(
-      sessionsRef,
-      where('userId', '==', user.uid),
-      orderBy('createdAt', 'desc')
-    );
+    try {
+      setLoading(true);
+      const data = await fetchUserPracticeSessions(userId);
+      setSessions(data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const sessionsData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-        setSessions(sessionsData);
-        setLoading(false);
-      },
-      (error) => {
-        setError(error.message);
-        setLoading(false);
-      }
-    );
-
-    return unsubscribe;
-  }, [user]);
+  useEffect(() => {
+    loadSessions();
+  }, [userId]);
 
   const startSession = async (sessionData) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const sessionsRef = collection(db, 'practiceSessions');
+      const sessionId = `session_${Date.now()}`;
       const data = {
-        userId: user.uid,
+        userId,
         ...sessionData,
         status: 'active',
         startedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         answers: [],
         score: 0,
         progress: 0,
       };
 
-      const docRef = await addDoc(sessionsRef, data);
-      const newSession = { id: docRef.id, ...data };
+      await createDocument(COLLECTIONS.PRACTICE_SESSIONS, sessionId, data);
+      const newSession = { id: sessionId, ...data };
       setCurrentSession(newSession);
       setSessionActive(true);
+      await loadSessions();
       return newSession;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const endSession = async (sessionId, finalData = {}) => {
     try {
       setError(null);
-      const sessionRef = doc(db, 'practiceSessions', sessionId);
-      await updateDoc(sessionRef, {
+      await updateDocument(COLLECTIONS.PRACTICE_SESSIONS, sessionId, {
         ...finalData,
         status: 'completed',
         endedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
       });
 
       setSessionActive(false);
       setCurrentSession(null);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await loadSessions();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const pauseSession = async (sessionId) => {
     try {
       setError(null);
-      const sessionRef = doc(db, 'practiceSessions', sessionId);
-      await updateDoc(sessionRef, {
+      await updateDocument(COLLECTIONS.PRACTICE_SESSIONS, sessionId, {
         status: 'paused',
         pausedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
       });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await loadSessions();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const resumeSession = async (sessionId) => {
     try {
       setError(null);
-      const sessionRef = doc(db, 'practiceSessions', sessionId);
-      await updateDoc(sessionRef, {
+      await updateDocument(COLLECTIONS.PRACTICE_SESSIONS, sessionId, {
         status: 'active',
         resumedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
       });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await loadSessions();
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  const getSession = async (sessionId) => {
+    try {
+      setError(null);
+      return await getDocument(COLLECTIONS.PRACTICE_SESSIONS, sessionId);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -151,7 +144,6 @@ export function usePractice() {
         submittedAt: new Date().toISOString(),
       };
 
-      // Check if answer already exists for this question
       const existingIndex = answers.findIndex((a) => a.questionId === questionId);
       if (existingIndex >= 0) {
         answers[existingIndex] = answerData;
@@ -159,105 +151,69 @@ export function usePractice() {
         answers.push(answerData);
       }
 
-      const sessionRef = doc(db, 'practiceSessions', sessionId);
-      await updateDoc(sessionRef, {
+      await updateDocument(COLLECTIONS.PRACTICE_SESSIONS, sessionId, {
         answers,
         progress: (answers.length / (session.totalQuestions || 1)) * 100,
-        updatedAt: new Date().toISOString(),
       });
 
       return answerData;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const updateSessionProgress = async (sessionId, progress) => {
     try {
       setError(null);
-      const sessionRef = doc(db, 'practiceSessions', sessionId);
-      await updateDoc(sessionRef, {
+      await updateDocument(COLLECTIONS.PRACTICE_SESSIONS, sessionId, {
         progress,
-        updatedAt: new Date().toISOString(),
       });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const updateSessionScore = async (sessionId, score, correctAnswers, incorrectAnswers) => {
     try {
       setError(null);
-      const sessionRef = doc(db, 'practiceSessions', sessionId);
-      await updateDoc(sessionRef, {
+      await updateDocument(COLLECTIONS.PRACTICE_SESSIONS, sessionId, {
         score,
         correctAnswers,
         incorrectAnswers,
-        updatedAt: new Date().toISOString(),
       });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getSession = async (sessionId) => {
+  const getSessionsBySubject = async (subjectId) => {
     try {
       setError(null);
-      const sessionRef = doc(db, 'practiceSessions', sessionId);
-      const sessionDoc = await getDoc(sessionRef);
+      if (!userId) throw new Error('No user logged in');
 
-      if (sessionDoc.exists()) {
-        return { id: sessionDoc.id, ...sessionDoc.data() };
-      }
-      return null;
-    } catch (error) {
-      setError(error.message);
-      throw error;
-    }
-  };
-
-  const getSessionsBySubject = async (subject) => {
-    try {
-      setError(null);
-      if (!user) throw new Error('No user logged in');
-
-      const sessionsRef = collection(db, 'practiceSessions');
-      const q = query(
-        sessionsRef,
-        where('userId', '==', user.uid),
-        where('subject', '==', subject),
-        orderBy('createdAt', 'desc')
-      );
-
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      return await fetchUserPracticeSessions(userId, subjectId);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const getRecentSessions = async (limitCount = 10) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const sessionsRef = collection(db, 'practiceSessions');
-      const q = query(
-        sessionsRef,
-        where('userId', '==', user.uid),
-        orderBy('createdAt', 'desc'),
+      return await getDocuments(COLLECTIONS.PRACTICE_SESSIONS, [
+        where('userId', '==', userId),
+        orderBy('startedAt', 'desc'),
         limit(limitCount)
-      );
-
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      ]);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -286,9 +242,9 @@ export function usePractice() {
           ? new Date(session.endedAt) - new Date(session.startedAt)
           : null,
       };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 

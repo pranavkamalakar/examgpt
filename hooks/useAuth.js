@@ -1,19 +1,24 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
 import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged,
-  GoogleAuthProvider,
-  signInWithPopup,
-  sendPasswordResetEmail,
-  updateProfile,
-  updateEmail,
-  updatePassword,
-} from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+  signUp as authSignUp,
+  signIn as authSignIn,
+  signInWithGoogle as authSignInWithGoogle,
+  signOut as authSignOut,
+  resetPassword as authResetPassword
+} from '@/lib/auth';
+
+function normalizeUser(sbUser) {
+  if (!sbUser) return null;
+  return {
+    ...sbUser,
+    uid: sbUser.id,
+    displayName: sbUser.user_metadata?.displayName || sbUser.user_metadata?.full_name || sbUser.email?.split('@')[0],
+    photoURL: sbUser.user_metadata?.avatar_url || sbUser.user_metadata?.photoURL || '',
+  };
+}
 
 export function useAuth() {
   const [user, setUser] = useState(null);
@@ -21,35 +26,40 @@ export function useAuth() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(
-      auth,
-      (user) => {
-        setUser(user);
-        setLoading(false);
-      },
-      (error) => {
+    // Fetch initial user
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (error) {
         setError(error.message);
-        setLoading(false);
+      } else {
+        setUser(normalizeUser(data?.user));
       }
-    );
+      setLoading(false);
+    }).catch(err => {
+      setError(err.message);
+      setLoading(false);
+    });
 
-    return unsubscribe;
+    // Listen for auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(normalizeUser(session?.user || null));
+      setLoading(false);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
-  const signup = async (email, password, displayName) => {
+  const signup = async (email, password, displayName, userData = {}) => {
     try {
       setError(null);
       setLoading(true);
-      const result = await createUserWithEmailAndPassword(auth, email, password);
-
-      if (displayName) {
-        await updateProfile(result.user, { displayName });
-      }
-
-      return result.user;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const res = await authSignUp(email, password, { displayName, ...userData });
+      if (!res.success) throw new Error(res.error);
+      return res.user;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -59,11 +69,12 @@ export function useAuth() {
     try {
       setError(null);
       setLoading(true);
-      const result = await signInWithEmailAndPassword(auth, email, password);
-      return result.user;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const res = await authSignIn(email, password);
+      if (!res.success) throw new Error(res.error);
+      return res.user;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -73,12 +84,12 @@ export function useAuth() {
     try {
       setError(null);
       setLoading(true);
-      const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(auth, provider);
-      return result.user;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const res = await authSignInWithGoogle();
+      if (!res.success) throw new Error(res.error);
+      return res;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -87,20 +98,22 @@ export function useAuth() {
   const logout = async () => {
     try {
       setError(null);
-      await signOut(auth);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const res = await authSignOut();
+      if (!res.success) throw new Error(res.error);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const resetPassword = async (email) => {
     try {
       setError(null);
-      await sendPasswordResetEmail(auth, email);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const res = await authResetPassword(email);
+      if (!res.success) throw new Error(res.error);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -108,10 +121,14 @@ export function useAuth() {
     try {
       setError(null);
       if (!user) throw new Error('No user logged in');
-      await updateProfile(user, updates);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const { data, error } = await supabase.auth.updateUser({
+        data: updates
+      });
+      if (error) throw error;
+      setUser(normalizeUser(data.user));
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -119,10 +136,12 @@ export function useAuth() {
     try {
       setError(null);
       if (!user) throw new Error('No user logged in');
-      await updateEmail(user, newEmail);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const { data, error } = await supabase.auth.updateUser({ email: newEmail });
+      if (error) throw error;
+      setUser(normalizeUser(data.user));
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -130,10 +149,11 @@ export function useAuth() {
     try {
       setError(null);
       if (!user) throw new Error('No user logged in');
-      await updatePassword(user, newPassword);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 

@@ -1,20 +1,18 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  addDoc,
-  updateDoc,
-  query,
+  getUserConversations as fetchUserConversations,
+  getDocuments,
+  getDocument,
+  createDocument,
+  updateDocument,
+  deleteDocument,
   where,
   orderBy,
   limit,
-  onSnapshot,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+  COLLECTIONS
+} from '@/lib/firestore';
 import { useAuth } from './useAuth';
 
 export function useChat(conversationId = null) {
@@ -26,281 +24,205 @@ export function useChat(conversationId = null) {
   const [error, setError] = useState(null);
   const [sending, setSending] = useState(false);
 
-  // Load conversations
-  useEffect(() => {
-    if (!user) {
+  const userId = user?.uid || user?.id;
+
+  const loadConversations = async () => {
+    if (!userId) {
       setConversations([]);
       setLoading(false);
       return;
     }
 
-    setLoading(true);
-    const conversationsRef = collection(db, 'conversations');
-    const q = query(
-      conversationsRef,
-      where('userId', '==', user.uid),
-      orderBy('updatedAt', 'desc')
-    );
+    try {
+      setLoading(true);
+      const data = await fetchUserConversations(userId);
+      setConversations(data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const conversationsData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-        setConversations(conversationsData);
-        setLoading(false);
-      },
-      (error) => {
-        setError(error.message);
-        setLoading(false);
-      }
-    );
-
-    return unsubscribe;
-  }, [user]);
-
-  // Load messages for current conversation
   useEffect(() => {
+    loadConversations();
+  }, [userId]);
+
+  const loadMessages = async () => {
     if (!conversationId) {
       setMessages([]);
       setCurrentConversation(null);
       return;
     }
 
-    const messagesRef = collection(db, 'conversations', conversationId, 'messages');
-    const q = query(messagesRef, orderBy('createdAt', 'asc'));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const messagesData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-        setMessages(messagesData);
-      },
-      (error) => {
-        setError(error.message);
-      }
-    );
-
-    // Load conversation details
-    getConversation(conversationId).then((conv) => {
+    try {
+      const conv = await getDocument(COLLECTIONS.CHAT_CONVERSATIONS, conversationId);
       setCurrentConversation(conv);
-    });
+      setMessages(conv?.messages || []);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
-    return unsubscribe;
+  useEffect(() => {
+    loadMessages();
   }, [conversationId]);
 
   const createConversation = async (title, context = {}) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const conversationsRef = collection(db, 'conversations');
+      const convId = `conv_${Date.now()}`;
       const data = {
-        userId: user.uid,
+        userId,
         title,
         context,
+        messages: [],
         messageCount: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        lastMessageAt: new Date().toISOString()
       };
 
-      const docRef = await addDoc(conversationsRef, data);
-      return { id: docRef.id, ...data };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await createDocument(COLLECTIONS.CHAT_CONVERSATIONS, convId, data);
+      await loadConversations();
+      return { id: convId, ...data };
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getConversation = async (conversationId) => {
+  const getConversation = async (id) => {
     try {
       setError(null);
-      const conversationRef = doc(db, 'conversations', conversationId);
-      const conversationDoc = await getDoc(conversationRef);
-
-      if (conversationDoc.exists()) {
-        return { id: conversationDoc.id, ...conversationDoc.data() };
-      }
-      return null;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      return await getDocument(COLLECTIONS.CHAT_CONVERSATIONS, id);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const sendMessage = async (conversationId, content, role = 'user') => {
+  const sendMessage = async (convId, content, role = 'user') => {
     try {
       setError(null);
       setSending(true);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const messagesRef = collection(db, 'conversations', conversationId, 'messages');
-      const messageData = {
+      const conv = await getDocument(COLLECTIONS.CHAT_CONVERSATIONS, convId);
+      const currentMsgs = conv?.messages || [];
+      const newMsg = {
+        id: `msg_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
         role,
         content,
         createdAt: new Date().toISOString(),
       };
 
-      const docRef = await addDoc(messagesRef, messageData);
+      const updatedMsgs = [...currentMsgs, newMsg];
+      await updateDocument(COLLECTIONS.CHAT_CONVERSATIONS, convId, {
+        messages: updatedMsgs,
+        messageCount: updatedMsgs.length,
+        lastMessage: content,
+        lastMessageAt: new Date().toISOString(),
+      });
 
-      // Update conversation
-      const conversationRef = doc(db, 'conversations', conversationId);
-      const conversation = await getDoc(conversationRef);
-      if (conversation.exists()) {
-        await updateDoc(conversationRef, {
-          messageCount: (conversation.data().messageCount || 0) + 1,
-          lastMessage: content,
-          updatedAt: new Date().toISOString(),
-        });
-      }
-
-      return { id: docRef.id, ...messageData };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      setMessages(updatedMsgs);
+      await loadConversations();
+      return newMsg;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setSending(false);
     }
   };
 
-  const sendMessageWithResponse = async (conversationId, userMessage, aiResponseCallback) => {
+  const sendMessageWithResponse = async (convId, userMessage, aiResponseCallback) => {
     try {
       setError(null);
       setSending(true);
 
-      // Send user message
-      await sendMessage(conversationId, userMessage, 'user');
+      await sendMessage(convId, userMessage, 'user');
 
-      // Get AI response (callback should handle the AI API call)
       if (aiResponseCallback) {
         const aiResponse = await aiResponseCallback(userMessage, messages);
-
-        // Send AI response
-        await sendMessage(conversationId, aiResponse, 'assistant');
-
+        await sendMessage(convId, aiResponse, 'assistant');
         return aiResponse;
       }
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setSending(false);
     }
   };
 
-  const updateConversation = async (conversationId, updates) => {
+  const updateConversation = async (convId, updates) => {
     try {
       setError(null);
-      const conversationRef = doc(db, 'conversations', conversationId);
-      await updateDoc(conversationRef, {
-        ...updates,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await updateDocument(COLLECTIONS.CHAT_CONVERSATIONS, convId, updates);
+      await loadConversations();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const deleteConversation = async (conversationId) => {
+  const deleteConversation = async (convId) => {
     try {
       setError(null);
-
-      // Delete all messages first
-      const messagesRef = collection(db, 'conversations', conversationId, 'messages');
-      const messagesSnapshot = await getDocs(messagesRef);
-
-      const deletePromises = messagesSnapshot.docs.map((doc) => {
-        return deleteDoc(doc.ref);
-      });
-
-      await Promise.all(deletePromises);
-
-      // Delete conversation
-      const conversationRef = doc(db, 'conversations', conversationId);
-      await deleteDoc(conversationRef);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await deleteDocument(COLLECTIONS.CHAT_CONVERSATIONS, convId);
+      await loadConversations();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const clearMessages = async (conversationId) => {
+  const clearMessages = async (convId) => {
     try {
       setError(null);
-      const messagesRef = collection(db, 'conversations', conversationId, 'messages');
-      const messagesSnapshot = await getDocs(messagesRef);
-
-      const deletePromises = messagesSnapshot.docs.map((doc) => {
-        return deleteDoc(doc.ref);
-      });
-
-      await Promise.all(deletePromises);
-
-      // Update conversation
-      await updateConversation(conversationId, {
+      await updateDocument(COLLECTIONS.CHAT_CONVERSATIONS, convId, {
+        messages: [],
         messageCount: 0,
         lastMessage: null,
       });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      setMessages([]);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const getRecentConversations = async (limitCount = 10) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const conversationsRef = collection(db, 'conversations');
-      const q = query(
-        conversationsRef,
-        where('userId', '==', user.uid),
-        orderBy('updatedAt', 'desc'),
+      return await getDocuments(COLLECTIONS.CHAT_CONVERSATIONS, [
+        where('userId', '==', userId),
+        orderBy('lastMessageAt', 'desc'),
         limit(limitCount)
-      );
-
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      ]);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const searchConversations = async (searchTerm) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const conversationsRef = collection(db, 'conversations');
-      const q = query(
-        conversationsRef,
-        where('userId', '==', user.uid),
-        orderBy('updatedAt', 'desc')
-      );
-
-      const snapshot = await getDocs(q);
-      const allConversations = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-
-      // Filter by search term
-      return allConversations.filter(
+      const all = await fetchUserConversations(userId);
+      return (all || []).filter(
         (conv) =>
           conv.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
           conv.lastMessage?.toLowerCase().includes(searchTerm.toLowerCase())
       );
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 

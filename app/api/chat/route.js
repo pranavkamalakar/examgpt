@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { chat, generateContent } from '@/lib/gemini';
+import { generateChatWithGroq } from '@/lib/groq';
 import {
   createDocument,
   updateDocument,
@@ -109,14 +110,19 @@ Key guidelines:
       systemPrompt += `\n\nContext: The student is asking about an exam paper. Help them understand the paper structure and provide guidance.`;
     }
 
-    // Generate AI response
-    const aiResponse = await chat(messages, systemPrompt);
+    // Generate AI response: prefer Groq if GROQ_API_KEY is available, fallback to Gemini
+    let aiResponse;
+    if (process.env.GROQ_API_KEY) {
+      aiResponse = await generateChatWithGroq(messages, systemPrompt);
+    } else {
+      aiResponse = await chat(messages, systemPrompt);
+    }
 
-    if (!aiResponse.success) {
+    if (!aiResponse || !aiResponse.success) {
       return NextResponse.json(
         {
           success: false,
-          error: aiResponse.error
+          error: aiResponse ? aiResponse.error : 'Failed to generate AI response'
         },
         { status: 500 }
       );
