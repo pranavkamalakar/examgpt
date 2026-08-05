@@ -1,3 +1,5 @@
+const path = require('path');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -28,7 +30,7 @@ const nextConfig = {
 
   // Turbopack configuration
   turbopack: {
-    root: __dirname,
+    root: path.resolve(__dirname),
   },
 
   // Webpack configuration for PDF processing (fallback)
