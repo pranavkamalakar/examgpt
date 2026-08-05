@@ -13,8 +13,7 @@ import {
   BookOpen,
   MessageSquare,
   User,
-  LogOut,
-  Sparkles
+  LogOut
 } from 'lucide-react';
 import { signOut } from '@/lib/auth';
 import { useRouter } from 'next/navigation';
@@ -29,7 +28,7 @@ const navigation = [
   { name: 'Practice', href: '/practice', icon: Dumbbell },
   { name: 'Study Planner', href: '/planner', icon: Calendar },
   { name: 'Formulas', href: '/formulas', icon: BookOpen },
-  { name: 'AI Chat', href: '/chat', icon: MessageSquare },
+  { name: 'Chat Assistant', href: '/chat', icon: MessageSquare },
 ];
 
 export default function Sidebar() {
@@ -39,22 +38,20 @@ export default function Sidebar() {
   const handleLogout = async () => {
     const result = await signOut();
     if (result.success) {
-      toast.success('Logged out successfully');
+      toast.success('Logged out');
       router.push('/');
     }
   };
 
   return (
-    <div className="fixed left-0 top-0 h-screen w-64 bg-slate-900/80 backdrop-blur-xl border-r border-slate-800 flex flex-col z-50">
+    <div className="fixed left-0 top-0 h-screen w-64 bg-white border-r border-gray-200 flex flex-col z-50">
       {/* Logo */}
-      <div className="p-6 border-b border-slate-800/80">
-        <Link href="/dashboard" className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-500 to-purple-600 p-[1px] shadow-lg shadow-cyan-500/20">
-            <div className="w-full h-full bg-slate-950 rounded-[11px] flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-cyan-400" />
-            </div>
+      <div className="p-5 border-b border-gray-200">
+        <Link href="/dashboard" className="flex items-center gap-2">
+          <div className="w-7 h-7 bg-indigo-600 rounded flex items-center justify-center text-white font-bold text-sm">
+            E
           </div>
-          <span className="text-xl font-bold tracking-tight gradient-text">ExamGPT</span>
+          <span className="text-lg font-bold text-gray-900">ExamGPT</span>
         </Link>
       </div>
 
@@ -66,35 +63,35 @@ export default function Sidebar() {
             <Link
               key={item.name}
               href={item.href}
-              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${
+              className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition ${
                 isActive
-                  ? 'bg-gradient-to-r from-purple-900/40 to-cyan-900/30 text-cyan-300 border border-cyan-500/30 shadow-md shadow-cyan-950/50'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                  ? 'bg-indigo-50 text-indigo-600 font-semibold'
+                  : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
               }`}
             >
-              <item.icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
+              <item.icon className={`w-4 h-4 ${isActive ? 'text-indigo-600' : 'text-gray-500'}`} />
               <span>{item.name}</span>
             </Link>
           );
         })}
       </nav>
 
-      {/* User Menu */}
-      <div className="p-3 border-t border-slate-800/80 space-y-1">
+      {/* User Footer */}
+      <div className="p-3 border-t border-gray-200 space-y-1">
         <Link
           href="/profile"
-          className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+          className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition ${
             pathname === '/profile'
-              ? 'bg-slate-800 text-white'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              ? 'bg-gray-100 text-gray-900'
+              : 'text-gray-700 hover:bg-gray-100'
           }`}
         >
-          <User className="w-4 h-4" />
+          <User className="w-4 h-4 text-gray-500" />
           <span>Profile</span>
         </Link>
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 transition"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-red-600 hover:bg-red-50 transition"
         >
           <LogOut className="w-4 h-4" />
           <span>Logout</span>
