@@ -12,6 +12,10 @@ const nextConfig = {
         protocol: 'https',
         hostname: 'lh3.googleusercontent.com',
       },
+      {
+        protocol: 'https',
+        hostname: '*.supabase.co',
+      },
     ],
     formats: ['image/avif', 'image/webp'],
   },
@@ -23,7 +27,9 @@ const nextConfig = {
   },
 
   // Turbopack configuration
-  turbopack: {},
+  turbopack: {
+    root: __dirname,
+  },
 
   // Webpack configuration for PDF processing (fallback)
   webpack: (config) => {

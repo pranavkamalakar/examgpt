@@ -1,8 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import {
+  getUserProfile as fetchUserProfile,
+  updateUserProfile as saveUserProfile,
+  createDocument,
+  COLLECTIONS
+} from '@/lib/firestore';
 import { useAuth } from './useAuth';
 
 export function useUser() {
@@ -12,6 +16,7 @@ export function useUser() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let isMounted = true;
     if (!user) {
       setUserData(null);
       setLoading(false);
@@ -19,25 +24,23 @@ export function useUser() {
     }
 
     setLoading(true);
-    const userRef = doc(db, 'users', user.uid);
-
-    const unsubscribe = onSnapshot(
-      userRef,
-      (doc) => {
-        if (doc.exists()) {
-          setUserData({ id: doc.id, ...doc.data() });
-        } else {
-          setUserData(null);
+    fetchUserProfile(user.uid || user.id)
+      .then((data) => {
+        if (isMounted) {
+          setUserData(data);
+          setLoading(false);
         }
-        setLoading(false);
-      },
-      (error) => {
-        setError(error.message);
-        setLoading(false);
-      }
-    );
+      })
+      .catch((err) => {
+        if (isMounted) {
+          setError(err.message);
+          setLoading(false);
+        }
+      });
 
-    return unsubscribe;
+    return () => {
+      isMounted = false;
+    };
   }, [user]);
 
   const createUserProfile = async (profileData) => {
@@ -45,31 +48,28 @@ export function useUser() {
       setError(null);
       if (!user) throw new Error('No user logged in');
 
-      const userRef = doc(db, 'users', user.uid);
-      const userDoc = await getDoc(userRef);
+      const userId = user.uid || user.id;
+      const existingProfile = await fetchUserProfile(userId);
 
-      const userData = {
+      const payload = {
         email: user.email,
-        displayName: user.displayName,
-        photoURL: user.photoURL,
+        displayName: user.displayName || profileData.displayName,
+        photoURL: user.photoURL || '',
         ...profileData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
       };
 
-      if (!userDoc.exists()) {
-        await setDoc(userRef, userData);
+      if (!existingProfile) {
+        await createDocument(COLLECTIONS.USERS, userId, payload);
       } else {
-        await updateDoc(userRef, {
-          ...profileData,
-          updatedAt: new Date().toISOString(),
-        });
+        await saveUserProfile(userId, profileData);
       }
 
-      return userData;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const updated = await fetchUserProfile(userId);
+      setUserData(updated);
+      return updated;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -78,30 +78,23 @@ export function useUser() {
       setError(null);
       if (!user) throw new Error('No user logged in');
 
-      const userRef = doc(db, 'users', user.uid);
-      await updateDoc(userRef, {
-        ...updates,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      const userId = user.uid || user.id;
+      await saveUserProfile(userId, updates);
+      const updated = await fetchUserProfile(userId);
+      setUserData(updated);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const getUserProfile = async (userId) => {
     try {
       setError(null);
-      const userRef = doc(db, 'users', userId);
-      const userDoc = await getDoc(userRef);
-
-      if (userDoc.exists()) {
-        return { id: userDoc.id, ...userDoc.data() };
-      }
-      return null;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      return await fetchUserProfile(userId);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 

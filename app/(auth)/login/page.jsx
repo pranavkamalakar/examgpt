@@ -31,17 +31,12 @@ export default function LoginPage() {
 
   const handleGoogleLogin = async () => {
     setIsLoading(true);
-
     const result = await signInWithGoogle();
 
-    if (result.success) {
-      toast.success('Logged in successfully!');
-      router.push(result.isNewUser ? '/dashboard?welcome=true' : '/dashboard');
-    } else {
-      toast.error(result.error || 'Login failed');
+    if (!result.success) {
+      toast.error(result.error || 'Google sign-in failed');
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   };
 
   return (

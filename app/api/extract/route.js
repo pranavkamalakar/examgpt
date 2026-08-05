@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { generateContentWithImage, extractJSON } from '@/lib/gemini';
-import { updateDocument, createDocument, COLLECTIONS } from '@/lib/firestore';
+import { generateContentWithImage, generateContent, extractJSON } from '@/lib/gemini';
+import { updateDocument, createDocument, getDocument, COLLECTIONS } from '@/lib/firestore';
 
 export async function POST(request) {
   try {
@@ -18,23 +18,27 @@ export async function POST(request) {
       );
     }
 
-    if (!imageData || !mimeType) {
+    // Fetch the paper details from database
+    const paper = await getDocument(COLLECTIONS.PAPERS, paperId);
+    if (!paper) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Missing required fields: imageData or mimeType'
+          error: 'Paper not found'
         },
-        { status: 400 }
+        { status: 404 }
       );
     }
 
-    // Create prompt for Gemini to extract questions
-    const prompt = `You are an expert exam question extractor. Analyze this exam paper image and extract all questions in a structured JSON format.
+    let aiResult;
+
+    // Create prompt for question extraction
+    const prompt = `You are an expert exam question extractor. Analyze this exam paper content and extract all questions in a structured JSON format.
 
 For each question, extract:
 1. questionNumber (e.g., "1", "2(a)", "3(b)(i)")
-2. text (the complete question text)
-3. marks (number of marks allocated)
+2. text (the complete question text, including any math equations, formulas, and options)
+3. marks (number of marks allocated, as an integer)
 4. section (if applicable, e.g., "Section A", "Section B")
 5. unit (if mentioned, as a number)
 6. topic (the main topic/subject area of the question)
@@ -66,20 +70,36 @@ Return the response in this exact JSON format:
 }
 
 IMPORTANT:
-- Extract ALL questions visible in the image
+- Extract ALL questions visible in the content
 - Be precise with question numbers and marks
 - Infer topic and difficulty based on question content
 - If a field cannot be determined, omit it or use null
 - Ensure valid JSON output`;
 
-    // Extract questions using Gemini Vision
-    const result = await generateContentWithImage(prompt, imageData, mimeType);
+    // Extract questions: check if we have LlamaParse content
+    if (paper.parsedContent) {
+      console.log(`[Extract API] Found LlamaParse markdown. Running text-based extraction...`);
+      const fullPrompt = `${prompt}\n\nHere is the parsed exam paper content in Markdown format:\n\n${paper.parsedContent}`;
+      aiResult = await generateContent(fullPrompt);
+    } else {
+      console.log(`[Extract API] No pre-parsed content. Falling back to Gemini Vision...`);
+      if (!imageData || !mimeType) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Missing required fields for vision OCR: imageData or mimeType'
+          },
+          { status: 400 }
+        );
+      }
+      aiResult = await generateContentWithImage(prompt, imageData, mimeType);
+    }
 
-    if (!result.success) {
+    if (!aiResult || !aiResult.success) {
       return NextResponse.json(
         {
           success: false,
-          error: result.error
+          error: aiResult ? aiResult.error : 'Failed to extract questions'
         },
         { status: 500 }
       );
@@ -88,14 +108,14 @@ IMPORTANT:
     // Parse JSON response
     let extractedData;
     try {
-      extractedData = extractJSON(result.content);
+      extractedData = extractJSON(aiResult.content);
     } catch (error) {
       return NextResponse.json(
         {
           success: false,
           error: 'Failed to parse extraction results',
           details: error.message,
-          rawContent: result.content
+          rawContent: aiResult.content
         },
         { status: 500 }
       );

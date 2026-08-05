@@ -2,19 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  query,
+  getUserStudyPlan,
+  getDocuments,
+  getDocument,
+  createDocument,
+  updateDocument,
+  deleteDocument,
   where,
   orderBy,
-  onSnapshot,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+  COLLECTIONS
+} from '@/lib/firestore';
 import { useAuth } from './useAuth';
 
 export function useStudyPlan() {
@@ -24,107 +21,89 @@ export function useStudyPlan() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    if (!user) {
+  const userId = user?.uid || user?.id;
+
+  const fetchStudyPlans = async () => {
+    if (!userId) {
       setStudyPlans([]);
+      setActiveStudyPlan(null);
       setLoading(false);
       return;
     }
 
-    setLoading(true);
-    const studyPlansRef = collection(db, 'studyPlans');
-    const q = query(
-      studyPlansRef,
-      where('userId', '==', user.uid),
-      orderBy('createdAt', 'desc')
-    );
+    try {
+      setLoading(true);
+      const plansData = await getDocuments(COLLECTIONS.STUDY_PLANS, [
+        where('userId', '==', userId),
+        orderBy('createdAt', 'desc')
+      ]);
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const plansData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-        setStudyPlans(plansData);
+      setStudyPlans(plansData || []);
+      const active = plansData.find((p) => p.status === 'active');
+      setActiveStudyPlan(active || plansData[0] || null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-        // Set active study plan
-        const activePlan = plansData.find((plan) => plan.status === 'active');
-        setActiveStudyPlan(activePlan || null);
-
-        setLoading(false);
-      },
-      (error) => {
-        setError(error.message);
-        setLoading(false);
-      }
-    );
-
-    return unsubscribe;
-  }, [user]);
+  useEffect(() => {
+    fetchStudyPlans();
+  }, [userId]);
 
   const createStudyPlan = async (planData) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const studyPlansRef = collection(db, 'studyPlans');
+      const planId = `plan_${Date.now()}`;
       const data = {
-        userId: user.uid,
+        userId,
         ...planData,
         status: 'active',
         progress: 0,
         completedTasks: [],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
       };
 
-      const docRef = await addDoc(studyPlansRef, data);
-      return { id: docRef.id, ...data };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await createDocument(COLLECTIONS.STUDY_PLANS, planId, data);
+      await fetchStudyPlans();
+      return { id: planId, ...data };
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const getStudyPlan = async (planId) => {
     try {
       setError(null);
-      const planRef = doc(db, 'studyPlans', planId);
-      const planDoc = await getDoc(planRef);
-
-      if (planDoc.exists()) {
-        return { id: planDoc.id, ...planDoc.data() };
-      }
-      return null;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      return await getDocument(COLLECTIONS.STUDY_PLANS, planId);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const updateStudyPlan = async (planId, updates) => {
     try {
       setError(null);
-      const planRef = doc(db, 'studyPlans', planId);
-      await updateDoc(planRef, {
-        ...updates,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await updateDocument(COLLECTIONS.STUDY_PLANS, planId, updates);
+      await fetchStudyPlans();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const deleteStudyPlan = async (planId) => {
     try {
       setError(null);
-      const planRef = doc(db, 'studyPlans', planId);
-      await deleteDoc(planRef);
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await deleteDocument(COLLECTIONS.STUDY_PLANS, planId);
+      await fetchStudyPlans();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -149,9 +128,9 @@ export function useStudyPlan() {
       });
 
       return { completedTasks, progress };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -173,9 +152,9 @@ export function useStudyPlan() {
       });
 
       return { completedTasks, progress };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -195,9 +174,9 @@ export function useStudyPlan() {
 
       await updateStudyPlan(planId, { tasks });
       return tasks;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -216,40 +195,34 @@ export function useStudyPlan() {
 
       await updateStudyPlan(planId, { tasks, completedTasks, progress });
       return { tasks, completedTasks, progress };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const setActivePlan = async (planId) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      // Deactivate all other plans
-      const studyPlansRef = collection(db, 'studyPlans');
-      const q = query(
-        studyPlansRef,
-        where('userId', '==', user.uid),
+      const activePlans = await getDocuments(COLLECTIONS.STUDY_PLANS, [
+        where('userId', '==', userId),
         where('status', '==', 'active')
-      );
+      ]);
 
-      const snapshot = await getDocs(q);
-      const updatePromises = snapshot.docs.map((doc) => {
-        if (doc.id !== planId) {
-          return updateDoc(doc.ref, { status: 'inactive' });
+      const updates = activePlans.map((p) => {
+        if (p.id !== planId) {
+          return updateDocument(COLLECTIONS.STUDY_PLANS, p.id, { status: 'inactive' });
         }
         return Promise.resolve();
       });
 
-      await Promise.all(updatePromises);
-
-      // Activate the selected plan
+      await Promise.all(updates);
       await updateStudyPlan(planId, { status: 'active' });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -270,9 +243,9 @@ export function useStudyPlan() {
         progress,
         remainingTasks: totalTasks - completedTasks,
       };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
@@ -290,9 +263,9 @@ export function useStudyPlan() {
         const taskDate = task.dueDate?.split('T')[0];
         return taskDate === today && !completedTasks.includes(task.id);
       });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 

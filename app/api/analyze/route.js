@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getDocuments, COLLECTIONS } from '@/lib/firestore';
+import { getDocuments, COLLECTIONS, where } from '@/lib/firestore';
 import { calculateComprehensiveAnalytics } from '@/lib/analytics-engine';
-import { where } from 'firebase/firestore';
 
 export async function POST(request) {
   try {

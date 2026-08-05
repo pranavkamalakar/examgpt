@@ -2,19 +2,17 @@
 
 import { useState, useEffect } from 'react';
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  addDoc,
-  updateDoc,
-  query,
+  getDocuments,
+  getDocument,
+  createDocument,
+  updateDocument,
   where,
   orderBy,
-  onSnapshot,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+  COLLECTIONS
+} from '@/lib/firestore';
 import { useAuth } from './useAuth';
+
+const ANALYSES_COLLECTION = COLLECTIONS.ANALYSES || 'analyses';
 
 export function useAnalysis(paperId = null) {
   const { user } = useAuth();
@@ -24,76 +22,60 @@ export function useAnalysis(paperId = null) {
   const [error, setError] = useState(null);
   const [generating, setGenerating] = useState(false);
 
-  useEffect(() => {
-    if (!user) {
+  const userId = user?.uid || user?.id;
+
+  const fetchAnalyses = async () => {
+    if (!userId) {
       setAnalyses([]);
+      setCurrentAnalysis(null);
       setLoading(false);
       return;
     }
 
-    setLoading(true);
-    const analysesRef = collection(db, 'analyses');
-    let q;
+    try {
+      setLoading(true);
+      const constraints = paperId
+        ? [where('paperId', '==', paperId), orderBy('createdAt', 'desc')]
+        : [where('userId', '==', userId), orderBy('createdAt', 'desc')];
 
-    if (paperId) {
-      q = query(
-        analysesRef,
-        where('paperId', '==', paperId),
-        orderBy('createdAt', 'desc')
-      );
-    } else {
-      q = query(
-        analysesRef,
-        where('userId', '==', user.uid),
-        orderBy('createdAt', 'desc')
-      );
-    }
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const analysesData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-        setAnalyses(analysesData);
-        if (analysesData.length > 0 && paperId) {
-          setCurrentAnalysis(analysesData[0]);
-        }
-        setLoading(false);
-      },
-      (error) => {
-        setError(error.message);
-        setLoading(false);
+      const data = await getDocuments(ANALYSES_COLLECTION, constraints);
+      setAnalyses(data || []);
+      if (data && data.length > 0 && paperId) {
+        setCurrentAnalysis(data[0]);
       }
-    );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return unsubscribe;
-  }, [user, paperId]);
+  useEffect(() => {
+    fetchAnalyses();
+  }, [userId, paperId]);
 
-  const generateAnalysis = async (paperId, analysisData) => {
+  const generateAnalysis = async (targetPaperId, analysisData) => {
     try {
       setError(null);
       setGenerating(true);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const analysesRef = collection(db, 'analyses');
+      const analysisId = `analysis_${Date.now()}`;
       const data = {
-        userId: user.uid,
-        paperId,
+        userId,
+        paperId: targetPaperId,
         ...analysisData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         status: 'completed',
       };
 
-      const docRef = await addDoc(analysesRef, data);
-      const newAnalysis = { id: docRef.id, ...data };
+      await createDocument(ANALYSES_COLLECTION, analysisId, data);
+      const newAnalysis = { id: analysisId, ...data };
       setCurrentAnalysis(newAnalysis);
+      await fetchAnalyses();
       return newAnalysis;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     } finally {
       setGenerating(false);
     }
@@ -102,100 +84,74 @@ export function useAnalysis(paperId = null) {
   const getAnalysis = async (analysisId) => {
     try {
       setError(null);
-      const analysisRef = doc(db, 'analyses', analysisId);
-      const analysisDoc = await getDoc(analysisRef);
-
-      if (analysisDoc.exists()) {
-        return { id: analysisDoc.id, ...analysisDoc.data() };
-      }
-      return null;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      return await getDocument(ANALYSES_COLLECTION, analysisId);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
   const updateAnalysis = async (analysisId, updates) => {
     try {
       setError(null);
-      const analysisRef = doc(db, 'analyses', analysisId);
-      await updateDoc(analysisRef, {
-        ...updates,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      await updateDocument(ANALYSES_COLLECTION, analysisId, updates);
+      await fetchAnalyses();
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getTopicDistribution = async (paperId) => {
+  const getTopicDistribution = async (targetPaperId) => {
     try {
       setError(null);
-      const analysesRef = collection(db, 'analyses');
-      const q = query(
-        analysesRef,
-        where('paperId', '==', paperId),
+      const data = await getDocuments(ANALYSES_COLLECTION, [
+        where('paperId', '==', targetPaperId),
         orderBy('createdAt', 'desc')
-      );
-
-      const snapshot = await getDocs(q);
-      if (snapshot.empty) return null;
-
-      const latestAnalysis = snapshot.docs[0].data();
-      return latestAnalysis.topicDistribution || null;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      ]);
+      if (!data || data.length === 0) return null;
+      return data[0].topicDistribution || null;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getDifficultyDistribution = async (paperId) => {
+  const getDifficultyDistribution = async (targetPaperId) => {
     try {
       setError(null);
-      const analysesRef = collection(db, 'analyses');
-      const q = query(
-        analysesRef,
-        where('paperId', '==', paperId),
+      const data = await getDocuments(ANALYSES_COLLECTION, [
+        where('paperId', '==', targetPaperId),
         orderBy('createdAt', 'desc')
-      );
-
-      const snapshot = await getDocs(q);
-      if (snapshot.empty) return null;
-
-      const latestAnalysis = snapshot.docs[0].data();
-      return latestAnalysis.difficultyDistribution || null;
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      ]);
+      if (!data || data.length === 0) return null;
+      return data[0].difficultyDistribution || null;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getYearlyTrends = async (subject) => {
+  const getYearlyTrends = async (subjectId) => {
     try {
       setError(null);
-      if (!user) throw new Error('No user logged in');
+      if (!userId) throw new Error('No user logged in');
 
-      const analysesRef = collection(db, 'analyses');
-      const q = query(
-        analysesRef,
-        where('userId', '==', user.uid),
-        where('subject', '==', subject),
+      return await getDocuments(ANALYSES_COLLECTION, [
+        where('userId', '==', userId),
+        where('subjectId', '==', subjectId),
         orderBy('year', 'asc')
-      );
-
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    } catch (error) {
-      setError(error.message);
-      throw error;
+      ]);
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
-  const getAnalyticsSummary = async (paperId) => {
+  const getAnalyticsSummary = async (targetPaperId) => {
     try {
       setError(null);
-      const analysis = currentAnalysis || (await getAnalysis(paperId));
+      const analysis = currentAnalysis || (await getAnalysis(targetPaperId));
 
       if (!analysis) return null;
 
@@ -207,9 +163,9 @@ export function useAnalysis(paperId = null) {
         recommendations: analysis.recommendations || [],
         insights: analysis.insights || [],
       };
-    } catch (error) {
-      setError(error.message);
-      throw error;
+    } catch (err) {
+      setError(err.message);
+      throw err;
     }
   };
 
