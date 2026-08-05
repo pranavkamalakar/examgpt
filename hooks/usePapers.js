@@ -51,6 +51,17 @@ export function usePapers() {
       setError(null);
       if (!userId) throw new Error('No user logged in');
 
+      // Ensure user row exists in users table to satisfy papers_uploadedBy_fkey foreign key constraint
+      try {
+        await createDocument(COLLECTIONS.USERS, userId, {
+          id: userId,
+          email: user?.email || '',
+          name: user?.displayName || user?.email?.split('@')[0] || 'User',
+        });
+      } catch (userErr) {
+        // Continue if user already exists
+      }
+
       setUploadProgress(10);
 
       const filePath = `papers/${userId}/${Date.now()}_${file.name}`;
