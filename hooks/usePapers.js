@@ -56,17 +56,6 @@ export function usePapers() {
       const filePath = `papers/${userId}/${Date.now()}_${file.name}`;
       const uploadRes = await uploadFile(file, filePath);
 
-      let fileUrl = '';
-      let savedPath = filePath;
-
-      if (uploadRes.success) {
-        fileUrl = uploadRes.url;
-        savedPath = uploadRes.path;
-      } else {
-        console.warn('Supabase storage upload restricted (RLS policy or bucket permission). Falling back to local Object URL.', uploadRes.error);
-        fileUrl = typeof window !== 'undefined' ? URL.createObjectURL(file) : '';
-      }
-
       setUploadProgress(60);
 
       const paperId = `paper_${Date.now()}`;
@@ -74,8 +63,8 @@ export function usePapers() {
         userId,
         uploadedBy: userId,
         fileName: file.name,
-        fileUrl,
-        filePath: savedPath,
+        fileUrl: uploadRes.url || '',
+        filePath: uploadRes.path || filePath,
         fileSize: file.size,
         fileType: file.type,
         ...metadata,
