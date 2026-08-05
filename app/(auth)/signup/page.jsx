@@ -1,15 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signUp, signInWithGoogle } from '@/lib/auth';
+import { useAuth } from '@/hooks/useAuth';
 import { Mail, Lock, User, Chrome, GraduationCap, School } from 'lucide-react';
 import { toast } from 'sonner';
 import { UNIVERSITIES, ACADEMIC_YEARS } from '@/lib/constants';
 
 export default function SignupPage() {
   const router = useRouter();
+  const { user, loading } = useAuth();
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     email: '',
@@ -22,6 +24,12 @@ export default function SignupPage() {
     semester: 1
   });
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (user && !loading) {
+      router.push('/dashboard');
+    }
+  }, [user, loading, router]);
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));

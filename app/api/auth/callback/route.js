@@ -5,11 +5,18 @@ import { getDocument, createDocument, COLLECTIONS } from '@/lib/firestore';
 export async function GET(request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
+  const error = searchParams.get('error');
+  const errorDescription = searchParams.get('error_description');
   const next = searchParams.get('next') || '/dashboard';
 
+  if (error) {
+    console.error('OAuth callback error:', error, errorDescription);
+    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(errorDescription || error)}`);
+  }
+
   if (code) {
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error && data?.user) {
+    const { data, error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
+    if (!exchangeErr && data?.user) {
       const user = data.user;
 
       // Check if user profile exists, if not create one
@@ -17,8 +24,8 @@ export async function GET(request) {
       if (!userProfile) {
         await createDocument(COLLECTIONS.USERS, user.id, {
           email: user.email,
-          displayName: user.user_metadata?.full_name || user.email.split('@')[0],
-          photoURL: user.user_metadata?.avatar_url || '',
+          displayName: user.user_metadata?.full_name || user.user_metadata?.name || user.email.split('@')[0],
+          photoURL: user.user_metadata?.avatar_url || user.user_metadata?.picture || '',
           university: '',
           college: '',
           branch: '',
@@ -40,11 +47,9 @@ export async function GET(request) {
       }
 
       return NextResponse.redirect(`${origin}${next}`);
-    } else {
-      console.error('Exchange session error:', error);
     }
   }
 
-  // Redirect to login page on error
-  return NextResponse.redirect(`${origin}/login?error=Could not authenticate`);
+  // Handle implicit flow hash tokens or direct redirects
+  return NextResponse.redirect(`${origin}${next}`);
 }
