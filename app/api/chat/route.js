@@ -110,13 +110,8 @@ Key guidelines:
       systemPrompt += `\n\nContext: The student is asking about an exam paper. Help them understand the paper structure and provide guidance.`;
     }
 
-    // Generate AI response: prefer Groq if GROQ_API_KEY is available, fallback to Gemini
-    let aiResponse;
-    if (process.env.GROQ_API_KEY) {
-      aiResponse = await generateChatWithGroq(messages, systemPrompt);
-    } else {
-      aiResponse = await chat(messages, systemPrompt);
-    }
+    // Generate AI response exclusively using Groq AI
+    const aiResponse = await generateChatWithGroq(messages, systemPrompt);
 
     if (!aiResponse || !aiResponse.success) {
       return NextResponse.json(
