@@ -1,26 +1,26 @@
-# 🎓 ExamGPT
+# ExamGPT
 
 > **AI-Powered Engineering Exam Prediction & Preparation Platform**
 
 ExamGPT turns previous year question papers into high-yield exam predictions, topic analysis, formula derivations, and step-by-step problem solutions for B.Tech engineering students.
 
-🚀 **Live Demo**: [https://examgpt-lake.vercel.app](https://examgpt-lake.vercel.app)
+**Live Demo**: [https://examgpt-lake.vercel.app](https://examgpt-lake.vercel.app)
 
 ---
 
-## ✨ Features
+## Features
 
-- 📄 **Smart Document OCR Extraction**: Upload scanned PDFs or question paper images for automated question extraction.
-- 🎯 **3-Paper Same-Subject Prediction Lock**: Enforces a minimum prerequisite of 3 processed question papers belonging to the exact same subject (with AI homogeneity validation) before predictions unlock.
-- 📊 **Topic Weightage & Bloom's Difficulty Heatmap**: Visual breakdown of high-frequency exam topics categorized by difficulty (*Easy*, *Medium*, *Hard*).
-- 📐 **4-Year B.Tech Formulas Vault & Interactive Solver**: Complete engineering math and science equation library with KaTeX LaTeX rendering and a step-by-step numerical calculator.
-- 🤖 **24/7 AI Coursework Assistant**: Ask engineering questions, concept explanations, formula derivations, or step-by-step problem solutions.
-- 📝 **Interactive Exam Simulator**: Test yourself under timed exam conditions with model solution hints.
-- 📄 **1-Click University PDF Export**: Download predicted question papers formatted as official university exams.
+- **Smart Document OCR Extraction**: Upload scanned PDFs or question paper images for automated question extraction.
+- **3-Paper Same-Subject Prediction Lock**: Enforces a minimum prerequisite of 3 processed question papers belonging to the exact same subject before predictions unlock.
+- **Topic Weightage & Bloom's Difficulty Heatmap**: Visual breakdown of high-frequency exam topics categorized by difficulty (*Easy*, *Medium*, *Hard*).
+- **4-Year B.Tech Formulas Vault & Interactive Solver**: Complete engineering math and science equation library with KaTeX LaTeX rendering and a step-by-step numerical calculator.
+- **24/7 AI Coursework Assistant**: Ask engineering questions, concept explanations, formula derivations, or step-by-step problem solutions.
+- **Interactive Exam Simulator**: Test yourself under timed exam conditions with model solution hints.
+- **1-Click University PDF Export**: Download predicted question papers formatted as official university exams.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 - **Framework**: [Next.js 16 (App Router)](https://nextjs.org/) & [React 19](https://react.dev/)
 - **Styling**: [Tailwind CSS](https://tailwindcss.com/) & [Lucide React Icons](https://lucide.dev/)
@@ -31,7 +31,7 @@ ExamGPT turns previous year question papers into high-yield exam predictions, to
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
@@ -81,7 +81,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
-## 📊 Build & Production Check
+## Build & Production Check
 
 ```bash
 # Type check and production build
@@ -90,6 +90,6 @@ npx tsc --noEmit && npm run build
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the [MIT License](LICENSE).
